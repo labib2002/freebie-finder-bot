@@ -176,7 +176,9 @@ describe("announcement", () => {
   it("offers each phone edition, and explains itself on our page while their numbers are unknown", () => {
     const message = announcement(calico(), now);
     expect(message.button).toEqual({ text: "Claim for Android", url: order(android) });
-    expect(message.more?.map((link) => link.text)).toEqual(["Claim for iPhone", "Store page"]);
+    expect(message.more?.map((link) => link.text)).toEqual(["Claim for iPhone", "Claim both", "Store page"]);
+    expect(message.more?.[1].url).toBe(order(android, ios));
+    expect(announcement(calico([android]), now).more?.map((link) => link.text)).toEqual(["Store page"]);
     const unknown = announcement(calico(null), now);
     expect(unknown.button).toEqual({ text: "Claim it on your phone", url: `${config.appUrl}/g/calico-epic-mobile` });
     expect(unknown.more).toBeUndefined();

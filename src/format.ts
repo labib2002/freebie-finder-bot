@@ -95,6 +95,7 @@ export function claimLinks(g: Claimable, site = ""): Link[] {
   if (!g.offers?.length) return [{ text: claimText(g), url: g.url }];
   return [
     ...g.offers.map((offer) => ({ text: EDITION[offer.platform], url: epicOrder([offer]) })),
+    ...(g.offers.length > 1 ? [{ text: g.offers.length === 2 ? "Claim both" : "Claim all", url: epicOrder(g.offers) }] : []),
     { text: "Store page", url: g.url },
   ];
 }

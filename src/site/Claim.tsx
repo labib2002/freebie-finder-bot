@@ -21,16 +21,22 @@ const SHORT: Record<EpicOffer["platform"], string> = { windows: "PC", android: "
 type Size = "hero" | "card" | "row";
 
 interface Edition extends Link {
-  platform: EpicOffer["platform"] | null;
+  short: string;
+  /** All editions in one order. */
+  together: boolean;
 }
 
 function split(item: Item): { editions: Edition[]; store: Link | null } {
   const links = claimLinks(item);
   const offers = item.offers ?? [];
-  if (offers.length === 0) return { editions: [{ ...links[0], platform: null }], store: null };
+  if (offers.length === 0) return { editions: [{ ...links[0], short: links[0].text, together: false }], store: null };
   return {
-    editions: offers.map((offer, i) => ({ ...links[i], platform: offer.platform })),
-    store: links[offers.length] ?? null,
+    editions: links.slice(0, -1).map((link, i) => ({
+      ...link,
+      short: offers[i] ? SHORT[offers[i].platform] : offers.length === 2 ? "Both" : "All",
+      together: i >= offers.length,
+    })),
+    store: links.at(-1)!,
   };
 }
 
@@ -104,10 +110,10 @@ export function Claim({ item, size = "card", code = null, className = "" }: { it
       <div className={`flex gap-2 ${className}`}>
         {editions.map((e) => (
           <Shop key={e.url} item={item} link={e} className={`${base} ${pad} ${soft}`}>
-            {short && e.platform ? (
+            {short ? (
               <>
-                <span className="sr-only">Claim {item.title} for </span>
-                {SHORT[e.platform]}
+                <span className="sr-only">Claim {item.title}: </span>
+                {e.short}
               </>
             ) : (
               <>
@@ -120,15 +126,14 @@ export function Claim({ item, size = "card", code = null, className = "" }: { it
       </div>
     );
   }
-  const main = item.device === "mobile" ? editions.length : 1;
   return (
     <div className={`flex flex-wrap gap-2 ${className}`}>
-      {editions.map((e, i) => (
+      {editions.map((e) => (
         <Shop
           key={e.url}
           item={item}
           link={e}
-          className={`${base} ${pad} min-w-[8.5rem] flex-1 ${i < main && !mine ? loud : soft}`}
+          className={`${base} ${pad} ${e.together ? "basis-full" : "min-w-[8.5rem] flex-1"} ${mine || e.together ? soft : loud}`}
         >
           {e.text}
           <span className="sr-only">: {item.title}</span>
@@ -140,7 +145,13 @@ export function Claim({ item, size = "card", code = null, className = "" }: { it
 
 function phoneNote(item: Pick<Item, "store" | "device" | "offers" | "platforms">): string | null {
   if (item.store !== "epic" || item.device !== "mobile") return null;
-  if (item.offers?.length) return "Phone game. Claim it here, then install it from the Epic Games app.";
+  const editions = item.offers?.map((offer) => offer.platform) ?? [];
+  if (editions.length) {
+    const parts = ["Phone game. Claim it here, then install it from the Epic Games app."];
+    if (editions.includes("ios")) parts.push("Epic does not give out the iPhone edition in every country.");
+    if (editions.length > 1) parts.push("If it refuses both, claim Android alone.");
+    return parts.join(" ");
+  }
   return `Phone game. Look for it in the Epic Games app.${item.platforms.includes("ios") ? " On iPhone only in countries where Epic has a store." : ""}`;
 }
 
