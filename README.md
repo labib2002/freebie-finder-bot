@@ -1,104 +1,86 @@
 # Freebie Finder
 
-Finds free games (Epic, Steam, GOG, Prime Gaming, itch.io and more) across five
-sources, dedupes them into one canonical deal each, and announces every deal
-exactly once on Telegram, Discord, email, and web push, plus a live website.
+Paid games that are free to keep right now, best first, with the time each one has left.
 
-**Live site:** https://freebie-finder.vercel.app
+**Site:** https://freebie-finder.vercel.app
 
-## Features
+It checks the shops all day and tells people in the way they choose:
 
-- **Five sources**: Reddit r/FreeGameFindings, SteamDB, Prime Gaming,
-  IsThereAnyDeal, and GamerPower. Fetchers run in parallel and fail soft, so
-  one blocked or broken source never aborts a run.
-- **Cross-source dedup**: every incoming item gets a canonical key. A resolved
-  store URL identity wins (the same Steam app id is the same deal:
-  `url:steam:12345`); otherwise a normalized title signature merges duplicates
-  (bracket tags, stopwords, and platform words stripped, remaining tokens
-  sorted). Raw source records stay idempotent per source item id, so re-polls
-  never duplicate data.
-- **Delivery channels**, each independently optional and enabled by its env
-  vars: a public Telegram channel, a Discord webhook, per-user daily email
-  digests (Resend), and per-user web push (VAPID). Every send is tracked in a
-  deliveries table with capped retries, so each deal goes out once per target.
-- **Magic-link auth and per-user preferences**: passwordless sign-in
-  (NextAuth v5 + Resend), and a `/preferences` page to toggle email digests
-  and web push or pause everything.
-- **Public live-deals site**: the homepage lists active deals with platform
-  and source labels, no signup needed.
-- **Daily digest**: built deterministically from database records; the AI
-  (Gemini) writes only the one-sentence overview, and the model id is resolved
-  at runtime to the newest available Flash model. Links and deal lists are
-  never AI-generated.
-- **14-day deal TTL**: deals whose end date has passed, or that have no end
-  date and have not been seen for 14 days, are deactivated so the site only
-  shows live deals.
-- **Blocklist**: megathreads, discussion threads, and recurring roundup posts
-  are filtered out before they can become alerts.
+- **The site** lists every open giveaway, sorted by how much it is worth, and shows what is coming next.
+- **The Telegram channel** gets a message for a big or good game, and one roundup in the evening for everything else. When a giveaway ends or its deadline moves, the message is corrected.
+- **The Telegram bot** sends personal alerts. Each person picks their stores and how much they want to hear.
+- **Browser notifications, an RSS feed, a calendar and a JSON address** carry the same list.
 
-## How it works
+## Where the games come from
 
-The pipeline is four layers, each in its own module under
-[`web/lib/`](web/lib/):
-
-| Layer | Where | What it does |
+| Source | What it covers | How it is read |
 |---|---|---|
-| Ingestion | `web/lib/sources/` | One fetcher per source, run in parallel with per-source error isolation |
-| Canonicalization | `web/lib/normalize.ts` | Pure functions that normalize titles, resolve platform aliases, reduce store URLs to stable identities, and build the canonical key |
-| Persistence | `web/lib/db/` | Drizzle ORM + Postgres: raw items, canonical deals, deal-source links, deliveries, digests, users and channels |
-| Delivery | `web/lib/delivery/` | Fan-out to all targets with per-channel formatting, per-target delivery records, and capped retries |
+| Epic Games | The free games of the week, with exact deadlines, and the next ones | The shop's own promotions feed |
+| Steam | Games with a full discount | Shop search, then the game's page for the deadline |
+| GOG | The giveaway on the front page | The shop's page sections |
+| Amazon Prime | The monthly list for members | Amazon's monthly article |
+| GamerPower | itch.io, IndieGala, phones, consoles and small shops | Their public API, credited on every page |
+| itch.io | The exact end and normal price of the itch.io games GamerPower finds, and whether each is still free | The public record next to each game's page |
 
-Vercel hosts the app; scheduling comes from three GitHub Actions workflows in
-[`.github/workflows/`](.github/workflows/):
+Steam also supplies the normal price and the player rating.
 
-- **`poll.yml`** (every 30 minutes) posts to `/api/poll` with a `CRON_SECRET`
-  bearer token. The app fetches all sources, normalizes, dedupes, stores, and
-  delivers the new deals.
-- **`reddit.yml`** (every 30 minutes) fetches the r/FreeGameFindings RSS on
-  the Actions runner and forwards the raw XML to `/api/ingest-reddit`, because
-  Reddit blocks requests from datacenter IPs (including Vercel's) while
-  serving GitHub runners normally. The app then parses and ingests it like any
-  other source.
-- **`digest.yml`** (daily at 22:00 UTC) posts to `/api/digest`, which builds
-  and sends the daily digest to the broadcast channels and to each subscribed
-  user's email.
+Left out on purpose: Reddit closed its public feeds in November 2026, SteamDB and IndieGala do not allow automated reading, and IsThereAnyDeal hands out no new API keys until 2027.
 
-## Tech stack
+## How a check works
 
-Next.js 16 (App Router), React 19, TypeScript, Drizzle ORM + Postgres (Neon),
-NextAuth v5 (magic links via Resend), @google/genai, rss-parser, web-push,
-Tailwind CSS 4, vitest, GitHub Actions + Vercel.
+A check runs every 15 minutes by day and every hour by night.
 
-## Setup
+1. **Collect.** All sources are read at the same time. A reader that cannot understand an answer fails loudly. It never returns an empty list instead.
+2. **Merge.** Findings that share a shop page, a Steam number or a title in the same shop become one giveaway. The shop's own data wins over an aggregator's.
+3. **Record.** One row is one giveaway, not one game. A game that is given away again next year is announced again.
+4. **Judge.** Price, rating and shop decide the size. *Big* games make a sound, *good* games get a silent message, *small* games wait for the roundup.
+5. **Send.** Every message is stored first and sent second, so a crash neither loses one nor repeats one.
+
+A giveaway closes at its deadline, when its own shop says it is over, or when the sources that listed it are answering and have not mentioned it for a day. A source that is down proves nothing, so nothing is closed because of it.
+
+## How it notices its own problems
+
+A bot like this usually dies quietly: one source stops answering, or the timer stops, and nobody notices. So silence is made visible here:
+
+- A source that fails for six hours, or that answers but lists nothing for days, is reported to the owner on Telegram. So are three failed checks in a row.
+- The site shows when the last check finished. An old page asks the server to start a new one.
+- [`/status`](https://freebie-finder.vercel.app/status) shows every source and the latest checks.
+- A GitHub workflow asks the site twice a day whether checks are still running. If they are not, the workflow fails and GitHub sends an email.
+
+## Run it
+
+Node 24 is the only requirement. Without a `DATABASE_URL`, a small built-in Postgres in `.data` is used.
 
 ```bash
-cd web
 npm install
-cp .env.example .env.local   # placeholders and comments for every variable
-npm run db:migrate           # Drizzle migrations against DATABASE_URL
+npm run migrate
+npm run pass -- --messages   # one real check. Prints the messages and sends nothing
 npm run dev
+npm test
 ```
 
-All configuration is env vars; [`web/.env.example`](web/.env.example)
-documents each one. Only `DATABASE_URL`, `AUTH_SECRET`, and `CRON_SECRET` are
-required: every delivery channel turns on when its variables are set. For
-production, deploy `web/` to Vercel with the same env vars, then add `APP_URL`
-and `CRON_SECRET` as GitHub Actions repository secrets so the workflows can
-call the deployed endpoints. More detail in [`web/README.md`](web/README.md).
+`node scripts/check-sources.ts` reads every shop once and prints what it found.
 
-## Testing
+## Put it online
 
-```bash
-cd web && npm test   # vitest
-```
+1. Create a Vercel project and add the variables from [`.env.example`](.env.example).
+2. Run `vercel deploy --prod`. The build creates the tables, and [`vercel.json`](vercel.json) sets the timetable.
+3. Make the bot an admin of the channel. It connects itself to Telegram during the first check.
+4. Send `/start` to the bot from the account that owns the channel, so that it can report problems.
 
-The dedup suite ([`web/lib/normalize.test.ts`](web/lib/normalize.test.ts)) is
-seeded with real duplicate pairs: the same giveaways as they appeared on
-Reddit and on GamerPower under different titles and URLs, which must collapse
-to a single canonical key, plus checks that distinct games stay distinct.
+Only the production deployment sends messages. Every other one writes them to its own tables and stops there.
 
-## Background
+## Where things are
 
-Freebie Finder began as a Python Telegram bot in 2025 and was rebuilt as this
-Next.js app in June 2026. [`REBUILD_PLAN.md`](REBUILD_PLAN.md) has the design
-notes behind the rebuild.
+| Folder | What is in it |
+|---|---|
+| `src/engine` | The check: readers in `sources`, then merging, records, verdicts, announcements and the outbox |
+| `src/outlets` | Message texts, and sending to Telegram, Discord and browsers |
+| `src/bot` | The personal Telegram bot |
+| `src/db` | Tables, migrations and queries |
+| `src/app`, `src/site` | Pages, feeds and the parts they are made of |
+| `tests` | Real shop answers saved as files, and two whole weeks played through with made-up shops |
+
+## Credits
+
+Listings from small shops come from [GamerPower](https://www.gamerpower.com). Prices and ratings come from the Steam store. The typeface is [Archivo](https://github.com/Omnibus-Type/Archivo), under the SIL Open Font License.

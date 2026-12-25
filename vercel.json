@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app/api/run/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "check-day": { "schedule": "*/15 5-22 * * *", "function": "api/run" },
+    "check-night": { "schedule": "0 23,0,1,2,3,4 * * *", "function": "api/run" }
+  }
+}

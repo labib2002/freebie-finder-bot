@@ -1,0 +1,155 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { GET as giveawaysJson } from "../src/app/api/giveaways/route.ts";
+import { GET as calendar } from "../src/app/calendar.ics/route.ts";
+import { GET as feed } from "../src/app/feed.xml/route.ts";
+import { writeState } from "../src/db/queries.ts";
+import { type NewGiveaway, giveaways, passes } from "../src/db/schema.ts";
+import { isSlug } from "../src/site/slug.ts";
+import { quietReport, testDb } from "./helpers.ts";
+
+const HOUR = 3600_000;
+const soon = (hours: number) => new Date(Date.now() + hours * HOUR);
+
+function game(slug: string, overrides: Partial<NewGiveaway> = {}): NewGiveaway {
+  return {
+    slug,
+    store: "epic",
+    device: "pc",
+    title: slug,
+    titleKey: slug,
+    platforms: ["windows"],
+    url: `https://store.epicgames.com/p/${slug}`,
+    official: true,
+    sources: ["epic"],
+    endsAt: soon(30),
+    endsExact: true,
+    priceCents: 1999,
+    tier: "big",
+    firstSeenAt: soon(-5),
+    lastSeenAt: soon(-1),
+    ...overrides,
+  };
+}
+
+const CACHE = "public, s-maxage=300, stale-while-revalidate=3600";
+const TRICKY = `Tom & "Jerry's" <Escape>, Part 1; the "long" edition with a title well past seventy five bytes ünïcödé`;
+
+let test: Awaited<ReturnType<typeof testDb>>;
+const shared = globalThis as unknown as { freebieDb?: Promise<unknown> };
+
+beforeAll(async () => {
+  test = await testDb();
+  shared.freebieDb = Promise.resolve({ db: test.db, script: async () => {}, close: async () => {} });
+});
+afterAll(async () => {
+  shared.freebieDb = undefined;
+  await test.close();
+});
+beforeEach(async () => {
+  await test.reset();
+  await test.db.insert(giveaways).values([
+    game("tricky", { title: TRICKY, url: "https://store.epicgames.com/p/tricky?a=1&b=2" }),
+    game("no-end", { endsAt: null }),
+    game("day-only", { endsExact: false }),
+    game("prime-one", { store: "prime", via: "GOG" }),
+    game("gone", { endedAt: soon(-2) }),
+  ]);
+  await test.db.insert(passes).values({ trigger: "cron", startedAt: soon(-0.2), finishedAt: soon(-0.1), ok: true, report: quietReport });
+  await writeState(
+    test.db,
+    "upcoming",
+    [
+      {
+        source: "epic",
+        title: "",
+        mystery: true,
+        store: "epic",
+        device: "pc",
+        startsAt: soon(40).toISOString(),
+        endsAt: null,
+        imageUrl: null,
+        url: "https://store.epicgames.com/free-games",
+      },
+    ],
+    new Date(),
+  );
+});
+
+describe("rss", () => {
+  it("lists live giveaways with stable guids and escaped text", async () => {
+    const response = await feed();
+    expect(response.headers.get("content-type")).toContain("application/rss+xml");
+    expect(response.headers.get("cache-control")).toBe(CACHE);
+    const body = await response.text();
+    expect(body.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+    expect(body.match(/<item>/g)).toHaveLength(4);
+    expect(body).not.toContain("freebie-finder:gone");
+    expect(body).toContain('<guid isPermaLink="false">freebie-finder:tricky</guid>');
+    expect(body).toContain("Tom &amp; &quot;Jerry&apos;s&quot; &lt;Escape&gt;");
+    expect(body).toContain("<link>https://store.epicgames.com/p/tricky?a=1&amp;b=2</link>");
+    expect(body).not.toMatch(/&(?!amp;|lt;|gt;|quot;|apos;)/);
+    expect(await (await feed()).text()).toContain('<guid isPermaLink="false">freebie-finder:tricky</guid>');
+  });
+
+  it("writes only the day when the exact time is not known", async () => {
+    const body = await (await feed()).text();
+    const items = body.split("<item>");
+    const dayOnly = items.find((i) => i.includes("freebie-finder:day-only"))!;
+    const exact = items.find((i) => i.includes("freebie-finder:tricky"))!;
+    expect(dayOnly).toMatch(/Ends (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}\.</);
+    expect(exact).toMatch(/Ends [A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT\./);
+  });
+});
+
+describe("calendar", () => {
+  it("writes valid, folded and escaped events", async () => {
+    const response = await calendar();
+    expect(response.headers.get("content-type")).toContain("text/calendar");
+    expect(response.headers.get("cache-control")).toBe(CACHE);
+    const body = await response.text();
+    expect(body.endsWith("\r\n")).toBe(true);
+    expect(body.replace(/\r\n/g, "")).not.toMatch(/[\r\n]/);
+    for (const line of body.split("\r\n")) expect(Buffer.byteLength(line)).toBeLessThanOrEqual(75);
+
+    const unfolded = body.replace(/\r\n /g, "");
+    expect(unfolded.match(/BEGIN:VEVENT/g)).toHaveLength(4);
+    expect(unfolded).toContain(
+      `SUMMARY:Last chance: Tom & "Jerry's" <Escape>\\, Part 1\\; the "long" edition with a title well past seventy five bytes ünïcödé is free on Epic Games`,
+    );
+    expect(unfolded).toContain("A mystery game becomes free on Epic Games");
+    expect(unfolded).not.toContain("UID:no-end@");
+    expect(unfolded).toMatch(/UID:day-only@[^\r]+\r\nDTSTAMP:\d{8}T\d{6}Z\r\nDTSTART;VALUE=DATE:\d{8}\r\nDTEND;VALUE=DATE:\d{8}/);
+
+    const tricky = unfolded.split("BEGIN:VEVENT").find((e) => e.includes("UID:tricky@"))!;
+    const start = tricky.match(/DTSTART:(\d{8}T\d{6}Z)/)![1];
+    const end = tricky.match(/DTEND:(\d{8}T\d{6}Z)/)![1];
+    const parse = (s: string) => Date.parse(`${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}T${s.slice(9, 11)}:${s.slice(11, 13)}:${s.slice(13, 15)}Z`);
+    expect(parse(end) - parse(start)).toBe(HOUR);
+  });
+});
+
+describe("json api", () => {
+  it("answers any origin with live, prime, upcoming and the last check", async () => {
+    const response = await giveawaysJson();
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
+    expect(response.headers.get("cache-control")).toBe(CACHE);
+    const data = await response.json();
+    expect(data.live.map((g: { slug: string }) => g.slug).sort()).toEqual(["day-only", "no-end", "tricky"]);
+    expect(data.prime).toMatchObject([{ slug: "prime-one", via: "GOG" }]);
+    expect(data.upcoming).toMatchObject([{ mystery: true, title: null, store: "epic" }]);
+    expect(typeof data.lastCheckedAt).toBe("string");
+  });
+});
+
+describe("giveaway slugs", () => {
+  it.each(["deathloop-epic", "deathloop-epic-2", "a-b-c-steam", "9-playstation-12", `${"a".repeat(60)}-gog`])("accepts %s", (slug) => {
+    expect(isSlug(slug)).toBe(true);
+  });
+
+  it.each(["", "deathloop", "deathloop-nowhere", "Deathloop-epic", "dead loop-epic", "deathloop-epic-", "-epic", `${"a".repeat(61)}-gog`, "x-epic-2-3", "../etc-epic"])(
+    "refuses %s",
+    (slug) => {
+      expect(isSlug(slug)).toBe(false);
+    },
+  );
+});

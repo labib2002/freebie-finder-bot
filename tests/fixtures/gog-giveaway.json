@@ -1,0 +1,107 @@
+{
+ "properties": {
+  "endDate": "2026-12-28T16:00:59.000+02:00",
+  "product": {
+   "id": "1207659803",
+   "title": "Memoria",
+   "productState": "default",
+   "coverHorizontal": "https://images.gog-statics.com/8cd8ee0340dc6ef06126ad97dadeb91206fde33fadc1371f26fe917c1e76d3e3.png",
+   "coverVertical": "https://images.gog-statics.com/7c75d563b0f0c7da743a8ca199b3401e185a37a2ad0902b30ba36177a8f02e2f.jpg",
+   "slug": "memoria",
+   "productType": "game",
+   "releaseDate": "2013.08.30",
+   "operatingSystems": [
+    "windows",
+    "osx"
+   ],
+   "tags": [
+    {
+     "name": "Adventure",
+     "slug": "adventure"
+    },
+    {
+     "name": "Indie",
+     "slug": "indie"
+    },
+    {
+     "name": "Fantasy",
+     "slug": "fantasy"
+    },
+    {
+     "name": "Story Rich",
+     "slug": "story-rich"
+    },
+    {
+     "name": "Atmospheric",
+     "slug": "atmospheric"
+    },
+    {
+     "name": "2D",
+     "slug": "two-dimensional"
+    },
+    {
+     "name": "Puzzle",
+     "slug": "puzzle"
+    },
+    {
+     "name": "Classic",
+     "slug": "classic"
+    },
+    {
+     "name": "Female Protagonist",
+     "slug": "female-protagonist"
+    },
+    {
+     "name": "Point&Click",
+     "slug": "point-and-click"
+    }
+   ],
+   "screenshots": [
+    "https://images.gog-statics.com/784f7fa5141e6530cbbd7f7d6cf009b092e8c25d88800cf7a9cb8ce2105b9fce_{formatter}.jpg",
+    "https://images.gog-statics.com/c17edc4d9e80dfc8f0f38c09603aee7739769d1b726180f2141ba2ffd3d629df_{formatter}.jpg",
+    "https://images.gog-statics.com/38d798deea2bf35a16f7eac06931578b64580104b9a4ddb18f046561b0ec65d0_{formatter}.jpg",
+    "https://images.gog-statics.com/f9a4eea1899a1110b8f260658e3099b307e3bc59c22d2f67251041d2051929d1_{formatter}.jpg",
+    "https://images.gog-statics.com/e60f5f97752ebc23c5b3585217e326057aed1102fe6a8bf4a5e2e301a66166e2_{formatter}.jpg",
+    "https://images.gog-statics.com/8df14a579c65bc986b537b8158d77c3da0ae58527040e1ff7d51380334dbca69_{formatter}.jpg",
+    "https://images.gog-statics.com/a79454edebb367b2d097ac42f08ac65477cd199e51a62057a26ecfa57845f656_{formatter}.jpg",
+    "https://images.gog-statics.com/57dce0d898732e5435fa2b2208fa07066a7a066045481793dce78af94c8205de_{formatter}.jpg",
+    "https://images.gog-statics.com/016e7054369ef68491760dd1aff67640a3f11d3ec7622f75bcfa0842979819f7_{formatter}.jpg",
+    "https://images.gog-statics.com/4e57ce6a7e22a3777d1b92e4d452093ff4e7b7f974bc998b179a41f4db1c7b0b_{formatter}.jpg",
+    "https://images.gog-statics.com/210f3acc04dd4908deb846d29c2e47fb0a448620c61a629c32594f40d2a49f69_{formatter}.jpg",
+    "https://images.gog-statics.com/4f686c2247675b0e9e52d832237b41e174b0e94ad1c672bcbfd7074a879fdf25_{formatter}.jpg",
+    "https://images.gog-statics.com/1a227c602bab71d8ab5f066eff7af1ef5db34cdd08702e0d152f3d77f3620531_{formatter}.jpg",
+    "https://images.gog-statics.com/6adafd9c70065c3255cd64ef8852d359d8b4bd9f0db61033a4711ec627ebabc1_{formatter}.jpg"
+   ],
+   "features": [
+    {
+     "name": "Single-player",
+     "slug": "single"
+    }
+   ],
+   "userPreferredLanguage": {
+    "code": "en",
+    "inAudio": true,
+    "inText": true
+   },
+   "reviewsRating": 44,
+   "reviewsCount": 456,
+   "price": {
+    "base": "$19.99",
+    "final": "$1.99",
+    "discount": "-90%",
+    "finalMoney": {
+     "amount": "1.99",
+     "currency": "USD",
+     "discount": "18.00"
+    },
+    "baseMoney": {
+     "amount": "19.99",
+     "currency": "USD"
+    }
+   },
+   "logo": null,
+   "galaxyBackgroundImage": "https://images.gog-statics.com/81c220a26cd619d168c06af692706cdfda75ead155769bee552dc6ce1d423b36.jpg"
+  }
+ },
+ "colors": []
+}

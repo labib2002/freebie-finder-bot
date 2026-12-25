@@ -1,0 +1,89 @@
+{
+ "itch-sale": {
+  "id": 5429871,
+  "title": "Rulebound",
+  "price": "$0.00",
+  "original_price": "$1.00",
+  "sale": {
+   "end_date": "2026-12-31 17:00:00",
+   "id": 223568,
+   "title": "Rulebound",
+   "rate": 100
+  },
+  "links": {
+   "self": "https://garagemonke.itch.io/rulebound",
+   "comments": "https://garagemonke.itch.io/rulebound/comments"
+  },
+  "authors": [
+   {
+    "name": "garage monke",
+    "url": "https://garagemonke.itch.io"
+   }
+  ],
+  "cover_image": "https://img.itch.zone/aW1nLzMyNzE3MTM0LnBuZw==/315x250%23c/3S9RMi.png"
+ },
+ "itch-long-sale": {
+  "id": 3197596,
+  "title": "Madness Inside",
+  "price": "$0.00",
+  "original_price": "$6.99",
+  "sale": {
+   "rate": 100,
+   "title": "Безумие Внутри",
+   "id": 143958,
+   "end_date": "2027-12-31 13:08:00"
+  },
+  "links": {
+   "comments": "https://zv-games.itch.io/madness-inside/comments",
+   "self": "https://zv-games.itch.io/madness-inside"
+  },
+  "authors": [
+   {
+    "name": "zv_games",
+    "url": "https://zv-games.itch.io"
+   }
+  ],
+  "cover_image": "https://img.itch.zone/aW1nLzE5MDkxOTg2LnBuZw==/315x250%23c/nZJRuv.png"
+ },
+ "itch-free-game": {
+  "id": 1804205,
+  "title": "Dual Chroma: Academy Carols",
+  "price": "$0.00",
+  "links": {
+   "self": "https://galengames.itch.io/academy-carols",
+   "comments": "https://galengames.itch.io/academy-carols/comments",
+   "devlog": "https://galengames.itch.io/academy-carols/devlog"
+  },
+  "authors": [
+   {
+    "name": "Galen Games",
+    "url": "https://galengames.itch.io"
+   }
+  ],
+  "cover_image": "https://img.itch.zone/aW1nLzExNDU0NjI5LmpwZw==/315x250%23c/HU1St2.jpg"
+ },
+ "itch-euro": {
+  "id": 4417312,
+  "title": "Poubelle City",
+  "price": "$0.00",
+  "original_price": "3.99€",
+  "sale": {
+   "id": 235273,
+   "title": "Winter Sale 2026",
+   "end_date": "2026-12-26 00:00:00",
+   "rate": 100
+  },
+  "links": {
+   "self": "https://rono-ok.itch.io/poubelle-city",
+   "devlog": "https://rono-ok.itch.io/poubelle-city/devlog",
+   "comments": "https://rono-ok.itch.io/poubelle-city/comments"
+  },
+  "authors": [
+   {
+    "name": "Rono_Ok",
+    "url": "https://rono-ok.itch.io"
+   }
+  ],
+  "cover_image": "https://img.itch.zone/aW1nLzI2MzI0NjEwLnBuZw==/315x250%23c/IffHrU.png"
+ }
+}

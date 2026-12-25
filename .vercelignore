@@ -1,0 +1,8 @@
+web
+venv
+parsers
+__pycache__
+config.ini
+.claude
+.data
+tests

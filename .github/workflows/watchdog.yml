@@ -1,0 +1,32 @@
+name: Watchdog
+
+on:
+  schedule:
+    - cron: "40 6,18 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE: https://freebie-finder.vercel.app
+    steps:
+      - name: Ask when the shops were last checked
+        run: |
+          for attempt in 1 2 3; do
+            curl --fail --silent --show-error --max-time 60 "$SITE/api/health" && exit 0
+            sleep 90
+          done
+          echo "::error::The checks have stopped. See $SITE/status"
+          exit 1
+
+      # GitHub switches off schedules in quiet repositories after 60 days.
+      - name: Stay switched on
+        if: always()
+        run: gh workflow enable watchdog.yml --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
