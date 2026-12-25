@@ -132,9 +132,10 @@ it("runs through two weeks of holidays, outages and Telegram hiccups without mis
     send,
     mayPost: true,
     lookup: async (title) =>
-      /daily|twice/i.test(title) ? { appId: 1, priceCents: 3999, rating: { percent: 88, count: 9000 }, imageUrl: null, blurb: null } : null,
+      /daily|twice/i.test(title) ? { appId: 1, priceCents: 3999, rating: { percent: 88, count: 9000 }, imageUrl: null, blurb: null, genres: [], developer: null, released: null } : null,
     resolveLink: async () => null,
     askItch: async () => ({ free: true, priceCents: null, endsAt: null }),
+    askPast: async () => new Map(),
     sleep: async () => {},
   };
   await writeState(store.db, "bot", { username: "b", channelTitle: "c", channelName: "c", ownerChatId: "1" }, START);
@@ -157,7 +158,7 @@ it("runs through two weeks of holidays, outages and Telegram hiccups without mis
     expect(announced(p.title), p.title).toHaveLength(times);
   }
   expect(single).toHaveLength(shown.length);
-  expect(announced("Twice Given")[1].request.message.html).toContain("It was also free in December 2026.");
+  expect(announced("Twice Given")[1].request.message.html).toContain("It was also free in December 2026, so you may already have it.");
 
   // An hour late at most, except for the game that appeared while Epic was down: GamerPower or the end of the outage reveals it.
   for (const p of shown) {

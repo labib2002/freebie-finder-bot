@@ -1,7 +1,7 @@
 import { config } from "../config.ts";
 import type { Giveaway, OutgoingMessage } from "../db/schema.ts";
 import type { Platform, Store, Upcoming } from "../engine/types.ts";
-import { GAMERPOWER, STORE_LABEL, claimText, duration, foundByGamerPower, needsYear, onStore, price } from "../format.ts";
+import { GAMERPOWER, STORE_LABEL, claimLinks, duration, foundByGamerPower, needsYear, onStore, orderTogether, phoneOnly, price } from "../format.ts";
 import { artwork } from "../images.ts";
 
 export const TELEGRAM_LIMIT = 4096;
@@ -99,6 +99,15 @@ function offerLine(g: Giveaway): string {
   return `Free to keep${onStore(g.store)}${on}.${cost}`;
 }
 
+/** "Action, Adventure by Arkane Studios (2021)" */
+function aboutLine({ genres, developer, released }: Giveaway): string | null {
+  const what = genres?.length ? genres.join(", ") : null;
+  const by = developer ? `${what ? "by" : "By"} ${developer}` : null;
+  const year = released?.match(/\b(?:19|20)\d{2}\b/)?.[0];
+  if (!what && !by) return null;
+  return `<i>${escapeHtml([what, by, year && `(${year})`].filter(Boolean).join(" "))}</i>`;
+}
+
 function endLine(g: Giveaway, now: Date): string {
   if (!g.endsAt) return "No end date given, so claim it soon.";
   const l = deadline(g.endsAt, g.endsExact);
@@ -117,22 +126,26 @@ function plainBody(g: Giveaway, now: Date): string {
 }
 
 export function announcement(g: Giveaway, now: Date): OutgoingMessage {
-  const lines = [`<b>${escapeHtml(g.title)}</b>`, offerLine(g)];
+  const about = aboutLine(g);
+  const lines = [`<b>${escapeHtml(g.title)}</b>`, ...(about ? [about] : []), offerLine(g)];
   if (g.ratingPercent != null && g.ratingCount) {
     lines.push(`Rated ${g.ratingPercent}% positive by ${g.ratingCount.toLocaleString("en-US")} players on Steam.`);
   }
   lines.push(endLine(g, now));
   if (g.freeBeforeAt) {
     const l = local(g.freeBeforeAt);
-    lines.push(`It was also free in ${MONTHS[l.month - 1]} ${l.year}.`);
+    lines.push(`It was also free in ${MONTHS[l.month - 1]} ${l.year}, so you may already have it.`);
   }
   if (foundByGamerPower(g)) lines.push(`Found through ${gamerpower}.`);
+  const [fastest, ...more] = claimLinks(g, config.appUrl);
   return {
     html: lines.join("\n"),
     photo: g.imageUrl ? artwork(g.imageUrl, 1280) : null,
-    button: { text: claimText(g), url: g.url },
+    button: fastest,
+    ...(more.length ? { more } : {}),
+    giveawayId: g.id,
     silent: g.tier !== "big" || isQuietHour(now),
-    plain: { title: `${g.title} is free`, body: plainBody(g, now), url: g.url },
+    plain: { title: `${g.title} is free`, body: plainBody(g, now), url: fastest.url },
   };
 }
 
@@ -148,13 +161,18 @@ export function ended(g: Giveaway, previous: { messageId: string; hasPhoto: bool
   };
 }
 
-function listLine(g: Giveaway, details: (string | null)[]): string {
+function placeOf(g: Giveaway): string | null {
   const name = storeName(g.store);
-  const place = name ? `on ${name}` : g.via ? `as a key for ${escapeHtml(g.via)}` : null;
-  const parts = [place, ...details].filter((p): p is string => Boolean(p));
-  const head = link(g.url, g.title);
+  return name ? `on ${name}` : g.via ? `as a key for ${escapeHtml(g.via)}` : null;
+}
+
+function plainLine(g: Giveaway, details: (string | null)[]): string {
+  const parts = details.filter((p): p is string => Boolean(p));
+  const head = link(claimLinks(g, config.appUrl)[0].url, g.title);
   return parts.length ? `${head} ${parts.join(", ")}` : head;
 }
+
+const listLine = (g: Giveaway, details: (string | null)[]) => plainLine(g, [placeOf(g), ...details]);
 
 const endsDetail = (g: Giveaway, now: Date) => (g.endsAt ? `ends ${when(g.endsAt, now, g.endsExact)}` : null);
 const untilDetail = (g: Giveaway, now: Date) =>
@@ -169,23 +187,36 @@ function upcomingLine(u: Upcoming, now: Date): string {
   return `${what}${name ? ` on ${name}` : ""}, ${when(u.startsAt, now, true)}`;
 }
 
+const EPIC_SECTION = `${config.appUrl}/#epic`;
+
+function orderLine(order: { count: number } | null): string[] {
+  if (!order) return [];
+  return [
+    `One order claims all ${order.count} new games. Epic refuses it if you already have one of them. In that case, ${link(EPIC_SECTION, "leave that one out")}.`,
+  ];
+}
+
 export interface RoundupInput {
   fresh: Giveaway[];
   closing: Giveaway[];
+  /** Today's games on Epic Games, also the ones that had a message of their own. */
+  epic: Giveaway[];
   upcoming: Upcoming[];
   liveCount: number;
 }
 
 const GROUP_LINES = 15;
 
-export function roundup({ fresh, closing, upcoming, liveCount }: RoundupInput, now: Date): OutgoingMessage | null {
-  if (!fresh.length && !closing.length) return null;
+export function roundup({ fresh, closing, epic, upcoming, liveCount }: RoundupInput, now: Date): OutgoingMessage | null {
+  const order = orderTogether(epic);
+  if (!fresh.length && !closing.length && !order) return null;
   const groups = [
     { title: "Last chance", lines: closing.map((g) => listLine(g, [endsDetail(g, now)])) },
     {
       title: "Also free",
       lines: fresh.map((g) => listLine(g, [priceDetail(g), untilDetail(g, now)])),
     },
+    { title: "Epic Games", lines: orderLine(order) },
     { title: "Coming up", lines: upcoming.map((u) => upcomingLine(u, now)) },
   ].filter((group) => group.lines.length);
 
@@ -215,7 +246,7 @@ export function roundup({ fresh, closing, upcoming, liveCount }: RoundupInput, n
   return {
     html,
     photo: null,
-    button: null,
+    button: order ? { text: `Claim all ${order.count} on Epic Games`, url: order.url } : null,
     silent: true,
     plain: {
       title: `Evening roundup, ${day}`,
@@ -237,13 +268,34 @@ function fit(head: string[], lines: string[], tail: string[]): string {
   return text;
 }
 
-/** The answer to /now: the best games first. */
-export function freeNow(games: Giveaway[], now: Date): string {
+/** The answer to /now: the best games first, without the `owned` ones this person has. */
+export function freeNow(games: Giveaway[], now: Date, owned = 0): string {
   if (!games.length) {
-    return `Nothing is free right now. I will tell you when that changes.\n${link(config.appUrl, "Open the site")}`;
+    const why = owned ? "You already have everything that is free right now." : "Nothing is free right now.";
+    return `${why} I will tell you when that changes.\n${link(config.appUrl, "Open the site")}`;
   }
   const lines = games.slice(0, 10).map((g) => listLine(g, [priceDetail(g), endsDetail(g, now)]));
-  return fit(["<b>Free right now</b>"], lines, ["", link(config.appUrl, freeGames(games.length)), ...someFound(games.slice(0, 10))]);
+  return fit(["<b>Free right now</b>"], lines, [
+    "",
+    ...(owned ? [`${owned} more you already have, see /mine.`] : []),
+    link(config.appUrl, freeGames(games.length + owned)),
+    ...someFound(games.slice(0, 10)),
+  ]);
+}
+
+/** The answer to /epic: what this person can still claim there, in one order where that works. */
+export function epicNow(games: Giveaway[], now: Date, owned = 0): { html: string; button: OutgoingMessage["button"] } {
+  if (!games.length) {
+    const html = owned ? "You already have everything that is free on Epic Games right now." : "Nothing is free on Epic Games right now.";
+    return { html, button: null };
+  }
+  const order = orderTogether(games);
+  const lines = games.map((g) => plainLine(g, [phoneOnly(g) ? "on your phone" : null, priceDetail(g), endsDetail(g, now)]));
+  const tail = [...(order ? ["Epic refuses the whole order if you already have one of them."] : []), ...someFound(games)];
+  return {
+    html: fit(["<b>Free on Epic Games</b>"], lines, tail.length ? ["", ...tail] : []),
+    button: order ? { text: `Claim all ${order.count} at once`, url: order.url } : null,
+  };
 }
 
 export function ownerNotice(title: string, lines: string[]): OutgoingMessage {

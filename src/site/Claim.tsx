@@ -1,40 +1,181 @@
 "use client";
 
-import { claimText } from "../format.ts";
+import PageLink from "next/link";
+import type { ReactNode } from "react";
+import type { EpicOffer } from "../engine/types.ts";
+import { type Link, claimLinks, claimText, phoneOnly } from "../format.ts";
 import { useDeadline } from "./Clock.tsx";
+import { HaveButton } from "./Have.tsx";
+import { ScanCode } from "./ScanCode.tsx";
 import type { Item } from "./item.ts";
+import { opened } from "./mine.ts";
+import type { Code } from "./qr.ts";
+import { useStanding } from "./Yours.tsx";
 
-const base =
-  "inline-flex min-h-11 items-center justify-center gap-1 rounded-sm px-4 text-[15px] font-semibold whitespace-nowrap";
+const base = "inline-flex min-h-11 items-center justify-center gap-1 rounded-sm text-center font-semibold leading-tight";
+const loud = "bg-ink text-page hover:bg-ink/85";
+const soft = "border border-ink/25 text-ink hover:border-ink";
 
-export function Claim({
-  item,
-  className = "",
-  quiet = false,
-}: {
-  item: Pick<Item, "title" | "store" | "device" | "via" | "url" | "endsAt" | "endsExact">;
-  className?: string;
-  quiet?: boolean;
-}) {
+const SHORT: Record<EpicOffer["platform"], string> = { windows: "PC", android: "Android", ios: "iPhone" };
+
+type Size = "hero" | "card" | "row";
+
+interface Edition extends Link {
+  platform: EpicOffer["platform"] | null;
+}
+
+function split(item: Item): { editions: Edition[]; store: Link | null } {
+  const links = claimLinks(item);
+  const offers = item.offers ?? [];
+  if (offers.length === 0) return { editions: [{ ...links[0], platform: null }], store: null };
+  return {
+    editions: offers.map((offer, i) => ({ ...links[i], platform: offer.platform })),
+    store: links[offers.length] ?? null,
+  };
+}
+
+function Shop({ item, link, className, children }: { item: Item; link: Link; className: string; children: ReactNode }) {
+  return (
+    <a href={link.url} target="_blank" rel="noopener" onClick={() => opened(item)} className={className}>
+      {children}
+    </a>
+  );
+}
+
+/** A phone goes straight to the Epic app. A computer gets a code to scan, on the page of the game. */
+function PhoneClaim({ item, code, button, className }: { item: Item; code: Code | null; button: string; className: string }) {
+  const name = <span className="sr-only">: {item.title}</span>;
+  const app = { text: "", url: item.url };
+  return (
+    <div className={className}>
+      <div className="hidden phone:contents">
+        <Shop item={item} link={app} className={button}>
+          Get it in the Epic app{name}
+        </Shop>
+      </div>
+      {code ? (
+        <div className="flex items-center gap-4 rounded-sm border border-line bg-surface p-4 phone:hidden">
+          <ScanCode code={code} label={`Code that opens ${item.title} on your phone`} className="size-32 shrink-0" />
+          <div className="text-[15px] leading-snug">
+            <p className="font-semibold">Scan this with your phone.</p>
+            <p>
+              Epic gives this game out in its phone app only
+              {item.platforms.includes("ios") ? ", and on iPhone only in countries where Epic has a store" : ""}.
+            </p>
+            <Shop
+              item={item}
+              link={app}
+              className="inline-flex min-h-11 items-center text-sm text-muted underline decoration-line underline-offset-4 hover:text-ink hover:decoration-ink"
+            >
+              Open Epic's app page instead
+            </Shop>
+          </div>
+        </div>
+      ) : (
+        <PageLink href={`/g/${item.slug}`} className={`${button} phone:hidden`}>
+          {claimText(item)}
+          {name}
+        </PageLink>
+      )}
+    </div>
+  );
+}
+
+/** The claim buttons alone. Rows use this. */
+export function Claim({ item, size = "card", code = null, className = "" }: { item: Item; size?: Size; code?: Code | null; className?: string }) {
   const { ended } = useDeadline(item.endsAt, item.endsExact);
+  const mine = useStanding(item).kind === "here";
+  const pad = size === "hero" ? "min-h-12 px-4 text-base" : size === "row" ? "px-3 text-sm whitespace-nowrap" : "px-3 py-1.5 text-[15px]";
   if (ended) {
     return (
-      <span className={`${base} border border-line text-muted ${className}`} aria-disabled="true">
+      <span className={`${base} ${pad} border border-line text-muted ${size === "row" ? "" : "w-full"} ${className}`} aria-disabled="true">
         Ended<span className="sr-only">: {item.title} can no longer be claimed</span>
       </span>
     );
   }
+  if (phoneOnly(item)) {
+    const button = size === "row" ? `${base} ${pad} ${soft}` : `${base} ${pad} w-full ${mine ? soft : loud}`;
+    return <PhoneClaim item={item} code={code} button={button} className={className} />;
+  }
+  const { editions } = split(item);
+  if (size === "row") {
+    const short = editions.length > 1;
+    return (
+      <div className={`flex gap-2 ${className}`}>
+        {editions.map((e) => (
+          <Shop key={e.url} item={item} link={e} className={`${base} ${pad} ${soft}`}>
+            {short && e.platform ? (
+              <>
+                <span className="sr-only">Claim {item.title} for </span>
+                {SHORT[e.platform]}
+              </>
+            ) : (
+              <>
+                {e.text}
+                <span className="sr-only">: {item.title}</span>
+              </>
+            )}
+          </Shop>
+        ))}
+      </div>
+    );
+  }
+  const main = item.device === "mobile" ? editions.length : 1;
   return (
-    <a
-      href={item.url}
-      rel="noopener"
-      className={`${base} ${
-        quiet ? "border border-ink/25 text-ink hover:border-ink" : "bg-ink text-page hover:bg-ink/85"
-      } ${className}`}
-    >
-      {claimText(item)}
-      <span className="sr-only">: {item.title}</span>
-    </a>
+    <div className={`flex flex-wrap gap-2 ${className}`}>
+      {editions.map((e, i) => (
+        <Shop
+          key={e.url}
+          item={item}
+          link={e}
+          className={`${base} ${pad} min-w-[8.5rem] flex-1 ${i < main && !mine ? loud : soft}`}
+        >
+          {e.text}
+          <span className="sr-only">: {item.title}</span>
+        </Shop>
+      ))}
+    </div>
+  );
+}
+
+function phoneNote(item: Pick<Item, "store" | "device" | "offers" | "platforms">): string | null {
+  if (item.store !== "epic" || item.device !== "mobile") return null;
+  if (item.offers?.length) return "Phone game. Claim it here, then install it from the Epic Games app.";
+  return `Phone game. Look for it in the Epic Games app.${item.platforms.includes("ios") ? " On iPhone only in countries where Epic has a store." : ""}`;
+}
+
+/** Buttons, the phone line, "I have it" and the store page. For cards and the game page. */
+export function ClaimBlock({
+  item,
+  size = "card",
+  code = null,
+  className = "",
+}: {
+  item: Item;
+  size?: "hero" | "card";
+  code?: Code | null;
+  className?: string;
+}) {
+  const { store } = split(item);
+  const note = phoneNote(item);
+  return (
+    <div className={className}>
+      <Claim item={item} size={size} code={code} />
+      {note ? <p className={`mt-2 text-sm leading-snug text-muted ${code ? "hidden phone:block" : ""}`}>{note}</p> : null}
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">
+        <HaveButton item={item} />
+        {store ? (
+          <Shop
+            item={item}
+            link={store}
+            className="inline-flex min-h-11 items-center text-sm text-muted underline decoration-line underline-offset-4 hover:text-ink hover:decoration-ink"
+          >
+            {store.text}
+            <span className="sr-only"> of {item.title}</span>
+          </Shop>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

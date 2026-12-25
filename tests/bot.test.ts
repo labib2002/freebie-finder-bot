@@ -9,9 +9,12 @@ import { POST } from "../src/app/api/telegram/route.ts";
 import { COMMANDS_LINE, LAST_STORE_TEXT, STOPPED_TEXT, handleUpdate } from "../src/bot/handle.ts";
 import { ensureBot, webhookSecret } from "../src/bot/setup.ts";
 import { config } from "../src/config.ts";
-import { type NewGiveaway, giveaways, passes, sourceHealth, subscribers } from "../src/db/schema.ts";
+import { type NewGiveaway, giveaways, people, passes, signIns, sourceHealth, subscribers } from "../src/db/schema.ts";
 import { DEFAULT_STORES, STORES } from "../src/engine/types.ts";
 import { createTelegram } from "../src/outlets/telegram.ts";
+import { ownedBy } from "../src/people/games.ts";
+import { personFor } from "../src/people/people.ts";
+import { collectSignIn, startSignIn } from "../src/people/sign-in.ts";
 import { at, quietReport, testDb } from "./helpers.ts";
 
 const now = at("2026-12-25T20:00:00Z");
@@ -41,18 +44,24 @@ function fakeTelegram() {
   };
 }
 
-type Button = { text: string; callback_data: string };
+type Button = { text: string; callback_data: string; url?: string };
+const rows = (call: Call | undefined) => (call?.body.reply_markup as { inline_keyboard: Button[][] }).inline_keyboard;
 const keyboard = (call: Call | undefined) =>
   ((call?.body.reply_markup as { inline_keyboard: Button[][] }).inline_keyboard ?? []).map((row) => row.map((b) => b.text));
 
 const text = (value: string) => ({ update_id: 1, message: { message_id: 1, date: 0, chat: { id: CHAT, type: "private" }, text: value } });
-const press = (data: string) => ({
+const press = (data: string, under?: Button[][], from: object = {}) => ({
   update_id: 2,
   callback_query: {
     id: `cb-${data}`,
-    from: { id: CHAT, is_bot: false, first_name: "A" },
+    from: { id: CHAT, is_bot: false, first_name: "A", ...from },
     data,
-    message: { message_id: 900, date: 0, chat: { id: CHAT, type: "private" } },
+    message: {
+      message_id: 900,
+      date: 0,
+      chat: { id: CHAT, type: "private" },
+      ...(under ? { reply_markup: { inline_keyboard: under } } : {}),
+    },
   },
 });
 
@@ -103,7 +112,12 @@ describe("settings panel", () => {
     const sent = tg.last("sendMessage")!;
     expect(sent.body.chat_id).toBe(String(CHAT));
     expect(sent.body.text).toBe(
-      "Hi. I tell you when a paid game becomes free to keep.\n2 games are free right now. What do you want to hear about?",
+      [
+        "Hi. I tell you when a paid game becomes free to keep.",
+        "Tap \u201cI have it\u201d under a game and I will not mention it again. /epic claims the free Epic games in one order.",
+        "",
+        "2 games are free right now. What do you want to hear about?",
+      ].join("\n"),
     );
     expect(keyboard(sent)).toEqual([
       ["Big games only", "\u2713 Big and good", "Everything"],
@@ -181,6 +195,145 @@ describe("settings panel", () => {
     await handle(text("/settings"));
     expect(tg.last("sendMessage")!.body.text).toBe("2 games are free right now. What do you want to hear about?");
     expect(keyboard(tg.last("sendMessage"))).toHaveLength(5);
+  });
+});
+
+describe("games somebody has", () => {
+  const claim = { text: "Claim on Epic Games", callback_data: "", url: "https://store.epicgames.com/x" };
+  const mine = async () => {
+    const [person] = await test.db.select().from(people);
+    return person ? (await ownedBy(test.db, person.id)).map((o) => o.game) : [];
+  };
+
+  it("remembers a game from the button under an alert, and takes it back", async () => {
+    await handle(text("/start"));
+    tg.clear();
+    const { callback_data: _, ...link } = claim;
+    await handle(press("have:1", [[link as Button], [{ text: "I have it", callback_data: "have:1" }]]));
+    expect(await mine()).toEqual(["epic:pc:deathloop"]);
+    expect((await subscriber()).personId).toBe(1);
+    expect(tg.last("editMessageReplyMarkup")!.body).toMatchObject({
+      message_id: 900,
+      reply_markup: { inline_keyboard: [[link], [{ text: "\u2713 You have it", callback_data: "drop:1" }]] },
+    });
+    expect(tg.last("answerCallbackQuery")!.body.text).toBe("Saved. You will not hear about it again.");
+
+    await handle(press("drop:1", [[{ text: "\u2713 You have it", callback_data: "drop:1" }]]));
+    expect(await mine()).toEqual([]);
+    expect(rows(tg.last("editMessageReplyMarkup"))).toEqual([[{ text: "I have it", callback_data: "have:1" }]]);
+
+    await handle(press("have:1"));
+    expect(await mine()).toEqual(["epic:pc:deathloop"]);
+    await handle(press("have:999"));
+    expect(tg.last("answerCallbackQuery")!.body.text).toBe("This giveaway is too old for me.");
+  });
+
+  it("lists the free games to tick off, and leaves the ticked ones out of the answers", async () => {
+    await handle(text("/mine"));
+    expect(tg.last("sendMessage")!.body.text).toMatch(/^Your list is empty\.\nTap the games you have\./);
+    expect(keyboard(tg.last("sendMessage"))).toEqual([["DEATHLOOP (Epic Games)"], ['Calico & "Friends" (itch.io)']]);
+
+    await handle(press("tick:1"));
+    const edited = tg.last("editMessageText")!;
+    expect(edited.body.text).toMatch(/^You have 1 game on your list, normally \$59\.99 together\./);
+    expect(keyboard(edited)[0]).toEqual(["\u2713 DEATHLOOP (Epic Games)"]);
+
+    await handle(text("/now"));
+    const answer = String(tg.last("sendMessage")!.body.text);
+    expect(answer).not.toContain("DEATHLOOP");
+    expect(answer).toContain("1 more you already have, see /mine.");
+    await handle(text("/epic"));
+    expect(tg.last("sendMessage")!.body.text).toBe("You already have everything that is free on Epic Games right now.");
+
+    await handle(press("tick:1"));
+    expect(keyboard(tg.last("editMessageText"))[0]).toEqual(["DEATHLOOP (Epic Games)"]);
+    expect(await mine()).toEqual([]);
+  });
+
+  it("shows only the stores somebody follows in the list", async () => {
+    await handle(text("/start"));
+    await handle(press("store:itch"));
+    await handle(text("/mine"));
+    expect(keyboard(tg.last("sendMessage"))).toEqual([["DEATHLOOP (Epic Games)"]]);
+  });
+
+  it("puts the Epic games somebody still needs into one order", async () => {
+    const offers = (id: string) => [{ namespace: `ns${id}`, id, platform: "windows" as const }];
+    await test.db.update(giveaways).set({ offers: offers("one") }).where(eq(giveaways.slug, "deathloop"));
+    await test.db.insert(giveaways).values([
+      game("second", { title: "Second", offers: offers("two") }),
+      game("third", { title: "Third", offers: offers("three") }),
+    ]);
+    await handle(text("/epic"));
+    expect(rows(tg.last("sendMessage"))).toEqual([
+      [{ text: "Claim all 3 at once", url: "https://store.epicgames.com/purchase?offers=1-nsone-one&offers=1-nstwo-two&offers=1-nsthree-three" }],
+      [{ text: "I already have some of these", callback_data: "mine" }],
+    ]);
+    await handle(press("mine"));
+    expect(keyboard(tg.last("sendMessage")).at(-1)).toEqual(["Claim the rest on Epic Games"]);
+    await handle(press("tick:4"));
+    await handle(press("epic"));
+    expect(rows(tg.last("sendMessage"))[0]).toEqual([
+      { text: "Claim all 2 at once", url: "https://store.epicgames.com/purchase?offers=1-nsone-one&offers=1-nsthree-three" },
+    ]);
+  });
+});
+
+describe("signing in on the site", () => {
+  const ask = (kind: { joins: number | null } = { joins: null }) => startSignIn(test.db, { kind: "telegram", ...kind }, now);
+  const choices = () => rows(tg.last("sendMessage"));
+
+  it("signs in whoever taps the number from the site, without turning on alerts", async () => {
+    const started = await ask();
+    await handle(text(`/start in_${started.token}`));
+    const [numbers, [no]] = choices();
+    expect(numbers.map((b) => b.text)).toHaveLength(3);
+    expect(numbers.map((b) => Number(b.text))).toEqual([...numbers.map((b) => Number(b.text))].sort((a, b) => a - b));
+    expect(no.text).toBe("It was not me");
+    for (const button of [...numbers, no]) expect(Buffer.byteLength(button.callback_data)).toBeLessThanOrEqual(64);
+    expect((await collectSignIn(test.db, started.browser, now)).state).toBe("waiting");
+
+    const right = numbers.find((b) => b.text === String(started.number))!;
+    await handle(press(right.callback_data, undefined, { username: "sam" }));
+    expect(tg.last("editMessageText")!.body.text).toMatch(/^You are signed in\./);
+    expect(await collectSignIn(test.db, started.browser, now)).toEqual({ state: "done", personId: 1 });
+    expect((await test.db.select().from(people))[0].name).toBe("@sam");
+    expect(await subscriber()).toBeUndefined();
+
+    await handle(press(right.callback_data));
+    expect(tg.last("editMessageText")!.body.text).toBe("This sign-in is no longer open. Start again on the site.");
+
+    await handle(text("/start"));
+    expect((await subscriber()).personId).toBe(1);
+  });
+
+  it("refuses a wrong number and a no", async () => {
+    for (const pick of ["wrong", "no"]) {
+      const started = await ask();
+      await handle(text(`/start in_${started.token}`));
+      const [numbers, [no]] = choices();
+      await handle(press(pick === "no" ? no.callback_data : numbers.find((b) => b.text !== String(started.number))!.callback_data));
+      expect(tg.last("editMessageText")!.body.text).toMatch(pick === "no" ? /^Nobody was signed in\./ : /^That is not the number/);
+      expect((await collectSignIn(test.db, started.browser, now)).state).toBe("refused");
+    }
+    expect(await test.db.select().from(people)).toEqual([]);
+  });
+
+  it("does not take an answer from somebody who never opened the link", async () => {
+    const started = await ask();
+    const [row] = await test.db.select().from(signIns);
+    await handle(press(`in:${row.id}:${started.number}:${"x".repeat(20)}`));
+    expect(tg.last("editMessageText")!.body.text).toBe("This sign-in is no longer open. Start again on the site.");
+    expect((await collectSignIn(test.db, started.browser, now)).state).toBe("waiting");
+  });
+
+  it("answers an old link, and says when an account is only being connected", async () => {
+    await handle(text(`/start in_${"a".repeat(32)}`));
+    expect(tg.last("sendMessage")!.body.text).toBe("This sign-in is no longer open. Start again on the site.");
+    const known = await personFor(test.db, { kind: "steam", subject: "76561198000000001", label: "Sam" }, now);
+    const started = await ask({ joins: known.id });
+    await handle(text(`/start in_${started.token}`));
+    expect(tg.last("sendMessage")!.body.text).toMatch(/^Someone wants to connect this Telegram account/);
   });
 });
 

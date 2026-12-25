@@ -11,6 +11,7 @@ import {
 } from "../db/schema.ts";
 import { announcement } from "../outlets/messages.ts";
 import type { Send, SendOutcome } from "../outlets/types.ts";
+import { whoHas } from "../people/games.ts";
 import { MINUTE, after, before } from "./clock.ts";
 import { wants } from "./verdict.ts";
 
@@ -140,6 +141,7 @@ async function prepare(
   if (kind === "ended") return g && !g.endedAt ? { skip: "it is free again" } : { message, subscriber };
   if (!g || g.endedAt || (g.endsAt && g.endsAt <= now)) return { skip: "ended before it could be sent" };
   if (subscriber && !wants(subscriber, g)) return { skip: "no longer wanted" };
+  if (subscriber?.personId && (await whoHas(db, [subscriber.personId], [g]))(subscriber.personId, g)) return { skip: "already has it" };
   if (kind === "update") {
     const { editMessageId, editHasPhoto } = message;
     return { message: { ...announcement(g, now), editMessageId, editHasPhoto }, subscriber };

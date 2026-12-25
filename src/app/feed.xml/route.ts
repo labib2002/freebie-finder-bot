@@ -2,7 +2,7 @@ import { config } from "../../config.ts";
 import { database } from "../../db/client.ts";
 import { getHome } from "../../db/queries.ts";
 import type { Giveaway } from "../../db/schema.ts";
-import { GAMERPOWER, foundByGamerPower, onStore, price } from "../../format.ts";
+import { GAMERPOWER, claimLinks, foundByGamerPower, onStore, price } from "../../format.ts";
 import { dayUtc } from "../../site/time.ts";
 
 const xml = (text: string) =>
@@ -19,6 +19,8 @@ function summary(g: Giveaway, now: Date): string {
   if (g.store === "other" && g.via) parts.push(`You get a key for ${g.via}, and the keys can run out.`);
   if (g.priceCents) parts.push(`Normally ${price(g.priceCents)}.`);
   if (g.endsAt) parts.push(`Ends ${g.endsExact ? g.endsAt.toUTCString() : dayUtc(g.endsAt.getTime(), now.getTime())}.`);
+  const more = claimLinks(g, config.appUrl).slice(1);
+  if (more.length) parts.push(`${more.map(({ text, url }) => `<a href="${xml(url)}">${text}</a>`).join(", ")}.`);
   if (foundByGamerPower(g)) parts.push(`Found through <a href="${GAMERPOWER.url}">${GAMERPOWER.name}</a>.`);
   return parts.join(" ");
 }
@@ -27,10 +29,11 @@ function item(g: Giveaway, now: Date): string {
   return [
     "<item>",
     `<title>${xml(`${g.title} is free${onStore(g.store)}`)}</title>`,
-    `<link>${xml(g.url)}</link>`,
+    `<link>${xml(claimLinks(g, config.appUrl)[0].url)}</link>`,
     `<guid isPermaLink="false">${xml(`freebie-finder:${g.slug}`)}</guid>`,
     `<pubDate>${g.firstSeenAt.toUTCString()}</pubDate>`,
     `<description>${xml(summary(g, now))}</description>`,
+    ...(g.genres ?? []).map((genre) => `<category>${xml(genre)}</category>`),
     "</item>",
   ].join("\n");
 }

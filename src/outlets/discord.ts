@@ -41,11 +41,12 @@ export function toMarkdown(html: string): string {
 
 function description(message: OutgoingMessage): string {
   const lines = toMarkdown(message.html).split("\n");
-  const button = message.button ? ["", `[${escapeMarkdown(message.button.text)}](${markdownUrl(message.button.url)})`] : [];
-  let text = [...lines, ...button].join("\n");
+  const links = [...(message.button ? [message.button] : []), ...(message.more ?? [])];
+  const buttons = links.length ? ["", links.map(({ text, url }) => `[${escapeMarkdown(text)}](${markdownUrl(url)})`).join(" | ")] : [];
+  let text = [...lines, ...buttons].join("\n");
   while (text.length > DESCRIPTION_LIMIT && lines.length > 1) {
     lines.pop();
-    text = [...lines, ...button].join("\n");
+    text = [...lines, ...buttons].join("\n");
   }
   return text.slice(0, DESCRIPTION_LIMIT);
 }

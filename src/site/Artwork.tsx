@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { artwork } from "../images.ts";
 
 export function Artwork({
@@ -6,19 +7,23 @@ export function Artwork({
   sizes,
   eager = false,
   className = "",
+  children,
 }: {
   url: string | null;
   title: string;
   sizes: string;
   eager?: boolean;
   className?: string;
+  /** Laid over the picture, such as a stamp. */
+  children?: ReactNode;
 }) {
   if (!url) {
     return (
-      <div className={`grid aspect-video place-items-center bg-line/60 p-6 ${className}`}>
+      <div className={`relative grid aspect-video place-items-center overflow-hidden bg-line/60 p-6 ${className}`}>
         <span className="condensed line-clamp-3 text-center text-3xl leading-none text-muted [overflow-wrap:anywhere]">
           {title}
         </span>
+        {children}
       </div>
     );
   }
@@ -39,6 +44,7 @@ export function Artwork({
         decoding="async"
         className="absolute inset-0 size-full object-cover"
       />
+      {children}
     </div>
   );
 }

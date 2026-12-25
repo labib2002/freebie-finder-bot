@@ -6,23 +6,26 @@ Paid games that are free to keep right now, best first, with the time each one h
 
 It checks the shops all day and tells people in the way they choose:
 
-- **The site** lists every open giveaway, sorted by how much it is worth, and shows what is coming next.
+- **The site** lists every open giveaway, sorted by how much it is worth, and shows what is coming next. It remembers which games you have, on one device without an account or on all of them with one.
 - **The Telegram channel** gets a message for a big or good game, and one roundup in the evening for everything else. When a giveaway ends or its deadline moves, the message is corrected.
-- **The Telegram bot** sends personal alerts. Each person picks their stores and how much they want to hear.
+- **The Telegram bot** sends personal alerts. Each person picks their stores and how much they want to hear. It stays quiet about games they already have.
 - **Browser notifications, an RSS feed, a calendar and a JSON address** carry the same list.
 
 ## Where the games come from
 
 | Source | What it covers | How it is read |
 |---|---|---|
-| Epic Games | The free games of the week, with exact deadlines, and the next ones | The shop's own promotions feed |
+| Epic Games | The free games of the week, with exact deadlines and the number each has in Epic's checkout, and the next ones | The shop's own promotions feed and product data |
+| egdata | Phone games and giveaways by developers on Epic, with their checkout numbers. Only with an API key | Its public API, credited on every page |
 | Steam | Games with a full discount | Shop search, then the game's page for the deadline |
 | GOG | The giveaway on the front page | The shop's page sections |
 | Amazon Prime | The monthly list for members | Amazon's monthly article |
 | GamerPower | itch.io, IndieGala, phones, consoles and small shops | Their public API, credited on every page |
 | itch.io | The exact end and normal price of the itch.io games GamerPower finds, and whether each is still free | The public record next to each game's page |
 
-Steam also supplies the normal price and the player rating.
+Steam also supplies the player rating, the tags players give a game, the description, the developer and the release date, and the normal price where the shop does not say.
+
+Epic's giveaways since 2018 come from the [list that jullebarge keeps](https://github.com/jullebarge/Playnite_EgsFreeGamesChecker). They answer the question "do I already have this one?".
 
 Left out on purpose: Reddit closed its public feeds in November 2026, SteamDB and IndieGala do not allow automated reading, and IsThereAnyDeal hands out no new API keys until 2027.
 
@@ -37,6 +40,20 @@ A check runs every 15 minutes by day and every hour by night.
 5. **Send.** Every message is stored first and sent second, so a crash neither loses one nor repeats one.
 
 A giveaway closes at its deadline, when its own shop says it is over, or when the sources that listed it are answering and have not mentioned it for a day. A source that is down proves nothing, so nothing is closed because of it.
+
+## Claiming on Epic in one go
+
+Epic's checkout takes games by number, and several at once: `store.epicgames.com/purchase?offers=1-<namespace>-<offer>&offers=1-...`. So a claim button opens the finished order instead of a shop page, and the front page puts all open Epic games into one order. It is also the only way to claim a phone game from a computer, because Epic shows phone games to phones only.
+
+Epic refuses a whole order when one of its games is already owned. That is why games you ticked are left out, and why an iPhone edition is never ticked for you.
+
+## Who has what
+
+- **I have it** on any game marks it as yours. After a claim link, the site asks whether it worked.
+- Without an account, the list stays in the browser. Signing in with Telegram or Steam keeps it on every device and joins it with the bot. There are no passwords.
+- Telegram sign-in shows a number on the site, and the bot asks for it. A link that somebody else sends you cannot sign them in as you.
+- Email sign-in and email alerts are built in. They appear once `SMTP_URL` and `MAIL_FROM` are set.
+- One button deletes the account and everything in it.
 
 ## How it notices its own problems
 
@@ -75,12 +92,13 @@ Only the production deployment sends messages. Every other one writes them to it
 | Folder | What is in it |
 |---|---|
 | `src/engine` | The check: readers in `sources`, then merging, records, verdicts, announcements and the outbox |
-| `src/outlets` | Message texts, and sending to Telegram, Discord and browsers |
+| `src/outlets` | Message texts, and sending to Telegram, Discord, email and browsers |
 | `src/bot` | The personal Telegram bot |
+| `src/people` | Accounts, sign-in, sessions and the games people have |
 | `src/db` | Tables, migrations and queries |
 | `src/app`, `src/site` | Pages, feeds and the parts they are made of |
 | `tests` | Real shop answers saved as files, and two whole weeks played through with made-up shops |
 
 ## Credits
 
-Listings from small shops come from [GamerPower](https://www.gamerpower.com). Prices and ratings come from the Steam store. The typeface is [Archivo](https://github.com/Omnibus-Type/Archivo), under the SIL Open Font License.
+Listings from small shops come from [GamerPower](https://www.gamerpower.com), and phone games on Epic from [egdata](https://egdata.app). Ratings, tags and descriptions come from the Steam store. Past Epic giveaways come from [jullebarge](https://github.com/jullebarge/Playnite_EgsFreeGamesChecker), under the MIT licence. The typeface is [Archivo](https://github.com/Omnibus-Type/Archivo), under the SIL Open Font License.

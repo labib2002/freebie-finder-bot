@@ -17,7 +17,7 @@ export interface Mine {
 
 export const NOTHING: Mine = { owned: [], person: null, waiting: { add: [], drop: [] }, opened: [], hide: false };
 
-type Game = Pick<Item, "game" | "slug" | "title" | "store" | "device" | "priceCents" | "imageUrl">;
+export type Game = Pick<Item, "game" | "slug" | "title" | "store" | "device" | "priceCents" | "imageUrl">;
 
 export const gameOf = ({ game, slug, title, store, device, priceCents, imageUrl }: Game): Omit<Owned, "at"> => ({
   game,

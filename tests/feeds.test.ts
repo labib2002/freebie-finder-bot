@@ -2,8 +2,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { GET as giveawaysJson } from "../src/app/api/giveaways/route.ts";
 import { GET as calendar } from "../src/app/calendar.ics/route.ts";
 import { GET as feed } from "../src/app/feed.xml/route.ts";
+import { config } from "../src/config.ts";
 import { writeState } from "../src/db/queries.ts";
 import { type NewGiveaway, giveaways, passes } from "../src/db/schema.ts";
+import type { EpicOffer } from "../src/engine/types.ts";
 import { isSlug } from "../src/site/slug.ts";
 import { quietReport, testDb } from "./helpers.ts";
 
@@ -30,6 +32,11 @@ function game(slug: string, overrides: Partial<NewGiveaway> = {}): NewGiveaway {
     ...overrides,
   };
 }
+
+const PC: EpicOffer = { namespace: "7dee3ddeac7d427eb35def472be64d9c", id: "b1f88c2f7d114879838a3e79d1d6f163", platform: "windows" };
+const ANDROID: EpicOffer = { namespace: "a".repeat(32), id: "b".repeat(32), platform: "android" };
+const IPHONE: EpicOffer = { namespace: "a".repeat(32), id: "c".repeat(32), platform: "ios" };
+const order = (o: EpicOffer) => `https://store.epicgames.com/purchase?offers=1-${o.namespace}-${o.id}`;
 
 const CACHE = "public, s-maxage=300, stale-while-revalidate=3600";
 const TRICKY = `Tom & "Jerry's" <Escape>, Part 1; the "long" edition with a title well past seventy five bytes ünïcödé`;
@@ -91,6 +98,22 @@ describe("rss", () => {
     expect(await (await feed()).text()).toContain('<guid isPermaLink="false">freebie-finder:tricky</guid>');
   });
 
+  it("leads to the fastest way to claim", async () => {
+    await test.db.insert(giveaways).values([
+      game("deathloop", { offers: [PC], genres: ["Action", "RPG & more"] }),
+      game("calico", { device: "mobile", platforms: ["android", "ios"], offers: [ANDROID, IPHONE] }),
+      game("phone-only", { device: "mobile", platforms: ["android"], url: "https://store.epicgames.com/en-US/mobile" }),
+    ]);
+    const items = (await (await feed()).text()).split("<item>");
+    const of = (slug: string) => items.find((i) => i.includes(`freebie-finder:${slug}<`))!;
+    expect(of("deathloop")).toContain(`<link>${order(PC)}</link>`);
+    expect(of("deathloop")).toContain("&lt;a href=&quot;https://store.epicgames.com/p/deathloop&quot;&gt;Store page&lt;/a&gt;");
+    expect(of("deathloop")).toContain("<category>Action</category>\n<category>RPG &amp; more</category>");
+    expect(of("calico")).toContain(`<link>${order(ANDROID)}</link>`);
+    expect(of("calico")).toContain(`&quot;${order(IPHONE)}&quot;`);
+    expect(of("phone-only")).toContain(`<link>${config.appUrl}/g/phone-only</link>`);
+  });
+
   it("writes only the day when the exact time is not known", async () => {
     const body = await (await feed()).text();
     const items = body.split("<item>");
@@ -138,6 +161,27 @@ describe("json api", () => {
     expect(data.prime).toMatchObject([{ slug: "prime-one", via: "GOG" }]);
     expect(data.upcoming).toMatchObject([{ mystery: true, title: null, store: "epic" }]);
     expect(typeof data.lastCheckedAt).toBe("string");
+  });
+
+  it("tells what is known about a game and how to claim it", async () => {
+    await test.db.insert(giveaways).values(
+      game("deathloop", {
+        offers: [PC],
+        genres: ["Action"],
+        developer: "Arkane Studios",
+        released: "Sep 13, 2021",
+        earlier: [{ from: "2025-06-05", to: "2025-06-12" }],
+      }),
+    );
+    const { live } = await (await giveawaysJson()).json();
+    expect(live.find((g: { slug: string }) => g.slug === "deathloop")).toMatchObject({
+      claim: [{ url: order(PC) }, { url: "https://store.epicgames.com/p/deathloop" }],
+      genres: ["Action"],
+      developer: "Arkane Studios",
+      released: "Sep 13, 2021",
+      freeBefore: [{ from: "2025-06-05", to: "2025-06-12" }],
+    });
+    expect(live.find((g: { slug: string }) => g.slug === "tricky")).toMatchObject({ genres: [], developer: null, freeBefore: [] });
   });
 });
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { config } from "../src/config.ts";
 import type { Giveaway } from "../src/db/schema.ts";
-import type { Upcoming } from "../src/engine/types.ts";
+import type { EpicOffer, Upcoming } from "../src/engine/types.ts";
 import { toMarkdown } from "../src/outlets/discord.ts";
-import { announcement, ended, freeNow, ownerNotice, roundup } from "../src/outlets/messages.ts";
+import { announcement, ended, epicNow, freeNow, ownerNotice, roundup } from "../src/outlets/messages.ts";
 import { at } from "./helpers.ts";
 
 const now = at("2026-12-25T20:00:00Z");
@@ -61,6 +61,14 @@ function upcoming(overrides: Partial<Upcoming> = {}): Upcoming {
     ...overrides,
   };
 }
+
+const windows: EpicOffer = { namespace: "7dee3d", id: "b1f88c", platform: "windows" };
+const android: EpicOffer = { namespace: "92e8ff", id: "aaa111", platform: "android" };
+const ios: EpicOffer = { namespace: "92e8ff", id: "bbb222", platform: "ios" };
+const order = (...offers: EpicOffer[]) =>
+  `https://store.epicgames.com/purchase?${offers.map((o) => `offers=1-${o.namespace}-${o.id}`).join("&")}`;
+const calico = (offers: EpicOffer[] | null = [android, ios]) =>
+  giveaway({ id: 2, slug: "calico-epic-mobile", title: "Calico", titleKey: "calico", device: "mobile", platforms: ["android", "ios"], url: "https://store.epicgames.com/p/calico", offers });
 
 function balanced(html: string): boolean {
   const open: string[] = [];
@@ -120,13 +128,13 @@ describe("announcement", () => {
     expect(announcement(lastDay, now).html).toContain("Ends on Thu 31 Dec.");
     expect(announcement(lastDay, now).plain.body).toContain("Ends on Thu 31 Dec.");
     expect(freeNow([lastDay], at("2026-12-31T20:00:00Z"))).toContain("ends today");
-    expect(roundup({ fresh: [lastDay], closing: [], upcoming: [], liveCount: 1 }, now)?.html).toContain("until 31 Dec");
+    expect(roundup({ fresh: [lastDay], closing: [], epic: [], upcoming: [], liveCount: 1 }, now)?.html).toContain("until 31 Dec");
   });
 
   it("writes the year only when a day alone would be misread", () => {
     const nextYear = giveaway({ endsAt: at("2027-12-31T13:08:00Z") });
     const nextWeek = giveaway({ endsAt: at("2027-01-03T18:00:00Z") });
-    const weekly = { closing: [], upcoming: [], liveCount: 1 };
+    const weekly = { closing: [], epic: [], upcoming: [], liveCount: 1 };
     expect(announcement(nextYear, now).html).toContain("Ends Fri 31 Dec 2027 at 15:08 Cairo time, in 370 days.");
     expect(roundup({ fresh: [nextYear], ...weekly }, now)?.html).toContain("until 31 Dec 2027");
     expect(freeNow([nextYear], now)).toContain("ends on Fri 31 Dec 2027 at 15:08");
@@ -145,7 +153,33 @@ describe("announcement", () => {
 
   it("mentions the last time it was free", () => {
     const message = announcement(giveaway({ freeBeforeAt: at("2026-06-14T12:00:00Z") }), now);
-    expect(message.html.split("\n").at(-1)).toBe("It was also free in June 2026.");
+    expect(message.html.split("\n").at(-1)).toBe("It was also free in June 2026, so you may already have it.");
+  });
+
+  it("says what kind of game it is, as far as that is known", () => {
+    const line = (about: Partial<Giveaway>) => announcement(giveaway(about), now).html.split("\n")[1];
+    expect(line({ genres: ["Action", "Adventure"], developer: "Tom & Co", released: "Sep 13, 2021" })).toBe("<i>Action, Adventure by Tom &amp; Co (2021)</i>");
+    expect(line({ genres: ["Action"], released: "Coming soon" })).toBe("<i>Action</i>");
+    expect(line({ genres: [], developer: "Arkane Studios" })).toBe("<i>By Arkane Studios</i>");
+    expect(line({ genres: [], released: "Sep 13, 2021" })).toBe("Free to keep on Epic Games. Normally $59.99.");
+  });
+
+  it("opens Epic's checkout with the game in it, with the store page as the second choice", () => {
+    const message = announcement(giveaway({ offers: [windows] }), now);
+    expect(message.button).toEqual({ text: "Claim on Epic Games", url: order(windows) });
+    expect(message.more).toEqual([{ text: "Store page", url: "https://store.epicgames.com/p/deathloop" }]);
+    expect(message.plain.url).toBe(order(windows));
+    expect(message.giveawayId).toBe(1);
+    expect(announcement(giveaway(), now).more).toBeUndefined();
+  });
+
+  it("offers each phone edition, and explains itself on our page while their numbers are unknown", () => {
+    const message = announcement(calico(), now);
+    expect(message.button).toEqual({ text: "Claim for Android", url: order(android) });
+    expect(message.more?.map((link) => link.text)).toEqual(["Claim for iPhone", "Store page"]);
+    const unknown = announcement(calico(null), now);
+    expect(unknown.button).toEqual({ text: "Claim it on your phone", url: `${config.appUrl}/g/calico-epic-mobile` });
+    expect(unknown.more).toBeUndefined();
   });
 
   it("is silent for smaller games and at night", () => {
@@ -195,12 +229,12 @@ describe("roundup", () => {
   });
 
   it("is skipped when there is nothing to tell", () => {
-    expect(roundup({ fresh: [], closing: [], upcoming: [upcoming()], liveCount: 3 }, now)).toBeNull();
+    expect(roundup({ fresh: [], closing: [], epic: [], upcoming: [upcoming()], liveCount: 3 }, now)).toBeNull();
   });
 
   it("groups the games", () => {
     const message = roundup(
-      { fresh: [itch], closing: [giveaway()], upcoming: [upcoming(), upcoming({ mystery: false, title: "Hades" })], liveCount: 24 },
+      { fresh: [itch], closing: [giveaway()], epic: [], upcoming: [upcoming(), upcoming({ mystery: false, title: "Hades" })], liveCount: 24 },
       now,
     );
     expect(message?.html).toBe(
@@ -224,9 +258,19 @@ describe("roundup", () => {
     expect(message?.photo).toBeNull();
   });
 
+  it("puts the day's Epic games into one order, without the iPhone edition that would stop it", () => {
+    const quiet = { fresh: [], closing: [], upcoming: [], liveCount: 2 };
+    const message = roundup({ ...quiet, epic: [giveaway({ offers: [windows] }), calico()] }, now)!;
+    expect(message.button).toEqual({ text: "Claim all 2 on Epic Games", url: order(windows, android) });
+    expect(message.html).toContain("<b>Epic Games</b>\nOne order claims all 2 new games.");
+    expect(message.html).toContain(`<a href="${config.appUrl}/#epic">leave that one out</a>`);
+    expect(balanced(message.html)).toBe(true);
+    expect(roundup({ ...quiet, epic: [giveaway({ offers: [windows] }), calico([ios]), calico(null)] }, now)).toBeNull();
+  });
+
   it("shows at most fifteen lines per group", () => {
     const fresh = Array.from({ length: 22 }, (_, i) => giveaway({ store: "itch", title: `Game ${i}`, url: `https://a.itch.io/g${i}` }));
-    const html = roundup({ fresh, closing: [], upcoming: [], liveCount: 22 }, now)!.html;
+    const html = roundup({ fresh, closing: [], epic: [], upcoming: [], liveCount: 22 }, now)!.html;
     expect(html).toContain("Game 14<");
     expect(html).not.toContain("Game 15<");
     expect(html).toContain("and 7 more on the site");
@@ -237,7 +281,7 @@ describe("roundup", () => {
       giveaway({ title: `Game ${i} ${'<"&>'.repeat(80)}`, url: `https://a.itch.io/${"q".repeat(300)}?a="${i}"&b=<c>` }),
     );
     const message = roundup(
-      { fresh: many, closing: many, upcoming: many.map((g) => upcoming({ mystery: false, title: g.title })), liveCount: 400 },
+      { fresh: many, closing: many, epic: [], upcoming: many.map((g) => upcoming({ mystery: false, title: g.title })), liveCount: 400 },
       now,
     )!;
     expect(message.html.length).toBeLessThan(4096);
@@ -247,7 +291,7 @@ describe("roundup", () => {
   });
 
   it("escapes quotes inside links", () => {
-    const html = roundup({ fresh: [giveaway({ url: 'https://x.io/"><script>' })], closing: [], upcoming: [], liveCount: 1 }, now)!.html;
+    const html = roundup({ fresh: [giveaway({ url: 'https://x.io/"><script>' })], closing: [], epic: [], upcoming: [], liveCount: 1 }, now)!.html;
     expect(html).toContain('<a href="https://x.io/&quot;&gt;&lt;script&gt;">');
   });
 });
@@ -263,6 +307,31 @@ describe("other messages", () => {
     const html = freeNow([giveaway()], now);
     expect(html).toContain('<a href="https://store.epicgames.com/p/deathloop">DEATHLOOP</a> on Epic Games, normally $59.99, ends tomorrow at 18:00');
     expect(html).toContain(`<a href="${config.appUrl}">All 1 free game</a>`);
+  });
+
+  it("leaves out what somebody has, and says so", () => {
+    const some = freeNow([giveaway()], now, 3);
+    expect(some).toContain("3 more you already have, see /mine.");
+    expect(some).toContain("All 4 free games</a>");
+    expect(freeNow([], now, 2)).toMatch(/^You already have everything that is free right now\./);
+    expect(freeNow([], now)).toMatch(/^Nothing is free right now\./);
+  });
+
+  it("offers one order for Epic when there is more than one game to put into it", () => {
+    const both = epicNow([giveaway({ offers: [windows] }), calico()], now);
+    expect(both.button).toEqual({ text: "Claim all 2 at once", url: order(windows, android) });
+    expect(both.html).toContain(`<a href="${order(windows).replace("&", "&amp;")}">DEATHLOOP</a> normally $59.99, ends tomorrow at 18:00`);
+    expect(both.html).toContain("Epic refuses the whole order");
+    const one = epicNow([giveaway({ offers: [windows] })], now);
+    expect(one.button).toBeNull();
+    expect(one.html).not.toContain("refuses");
+    const phone: Giveaway = { ...calico(null), url: "https://store.epicgames.com/en-US/mobile", sources: ["gamerpower"] };
+    const mixed = epicNow([giveaway({ offers: [windows] }), phone], now).html;
+    expect(mixed).toContain(`/g/${phone.slug}">Calico</a> on your phone, `);
+    expect(mixed).not.toContain("en-US/mobile");
+    expect(mixed).toContain("found through");
+    expect(epicNow([], now, 1).html).toContain("already have everything");
+    expect(epicNow([], now).html).toContain("Nothing is free on Epic Games");
   });
 
   it("turns the tags into Discord markdown", () => {

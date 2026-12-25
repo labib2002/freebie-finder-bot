@@ -1,14 +1,16 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { epic, epicAnswer, parseEpic } from "../src/engine/sources/epic.ts";
+import { egdataAnswer, parseEgdata } from "../src/engine/sources/egdata.ts";
+import { parseEpicPast } from "../src/engine/sources/epic-past.ts";
+import { epic, epicAnswer, offerOnPage, parseEpic } from "../src/engine/sources/epic.ts";
 import { cleanGiveawayTitle, gamerpower, gamerpowerAnswer, parseGamerpower } from "../src/engine/sources/gamerpower.ts";
 import { gog, gogGiveaway, parseGogGiveaway } from "../src/engine/sources/gog.ts";
 import { getJson, getText } from "../src/engine/sources/http.ts";
 import { resolveLink } from "../src/engine/sources/links.ts";
 import { parsePrimeArticle, prime, splitPrime } from "../src/engine/sources/prime.ts";
 import { sources } from "../src/engine/sources/index.ts";
-import { steamFactsFrom } from "../src/engine/sources/steam-facts.ts";
+import { steamFacts, steamFactsFrom, steamTagNames } from "../src/engine/sources/steam-facts.ts";
 import {
   freeRows,
   pacificTime,
@@ -130,9 +132,142 @@ describe("epic", () => {
     expect(result.upcoming[0].imageUrl).toContain("free-games-teaser-2560x1440_2560x1440-2a6ef856");
   });
 
+  const deathloop = {
+    productName: "DEATHLOOP",
+    pages: [
+      { _slug: "home", type: "productHome", offer: { namespace: "7dee3ddeac7d427eb35def472be64d9c", id: "b1f88c2f7d114879838a3e79d1d6f163" } },
+      { _slug: "deluxe-edition", type: "offer", offer: { namespace: "7dee3ddeac7d427eb35def472be64d9c", id: "40a96ee1c902442085394b4e70a0ba22" } },
+      { _slug: "news", offer: { namespace: "", id: "" } },
+      { _slug: null, offer: null },
+    ],
+  };
+
+  it("finds the number that can be ordered when Epic hides the game behind a stand-in", async () => {
+    const feed = { match: "freeGamesPromotions", body: fixture("epic.json") };
+    const ctx = fakeContext([feed, { match: "/content/products/deathloop", body: JSON.stringify(deathloop) }]);
+    const { findings } = await epic.collect(ctx);
+    expect(findings[0].offers).toEqual([{ namespace: "7dee3ddeac7d427eb35def472be64d9c", id: "b1f88c2f7d114879838a3e79d1d6f163", platform: "windows" }]);
+
+    const without = await epic.collect(fakeContext([feed]));
+    expect(without.findings.map((f) => [f.title, f.offers])).toEqual([["DEATHLOOP", undefined]]);
+  });
+
+  it("orders the edition that is named, and nothing when the page is about another game", () => {
+    const id = (title: string, product: Parameters<typeof offerOnPage>[0] = deathloop) => offerOnPage(product, title)?.id;
+    expect(id("DEATHLOOP Deluxe Edition")).toBe("40a96ee1c902442085394b4e70a0ba22");
+    expect(id("Deathloop™")).toBe("b1f88c2f7d114879838a3e79d1d6f163");
+    expect(id("DEATHLOOP 2")).toBeUndefined();
+    expect(id("DEATHLOOP News")).toBeUndefined();
+    expect(id("DEATH")).toBeUndefined();
+    expect(id("DEATHLOOP", { productName: null, pages: null })).toBeUndefined();
+  });
+
+  it("takes the number of an ordinary listing from the list itself", () => {
+    const answer = epicAnswer.parse(json("epic.json"));
+    const shown = answer.data.Catalog.searchStore.elements.map((e) => ({ ...e, namespace: "abc123", seller: { name: "Bethesda" } }));
+    const { findings } = parseEpic({ data: { Catalog: { searchStore: { elements: shown } } } }, now);
+    expect(findings[0].offers).toEqual([{ namespace: "abc123", id: "b147a2be906141109b85a94b5a8d54e0", platform: "windows" }]);
+  });
+
   it("throws when the catalog is missing", async () => {
     const ctx = fakeContext([{ match: "freeGamesPromotions", body: JSON.stringify({ data: { Catalog: null } }) }]);
     await expect(epic.collect(ctx)).rejects.toThrow(/store-site-backend-static\.ak\.epicgames\.com sent an unexpected answer \(data\.Catalog/);
+  });
+});
+
+describe("egdata", () => {
+  const phone = (id: string, tag: unknown, more: object = {}) => ({
+    id,
+    namespace: "92e8ff",
+    title: "Calico",
+    description: "Run a cat café.",
+    seller: { name: "Whitethorn" },
+    offerMappings: [{ pageSlug: `calico-${id}` }],
+    tags: [{ id: "event" }, tag],
+    keyImages: [{ type: "Thumbnail", url: "https://cdn1.epicgames.com/t.jpg" }, { type: "OfferImageWide", url: "https://cdn1.epicgames.com/w.jpg" }],
+    price: { price: { originalPrice: 1199, discountPrice: 0 } },
+    giveaway: { offerId: id, platform: "Mobile", startDate: "2026-12-24T16:00:00.000Z", endDate: "2026-12-31T16:00:00.000Z" },
+    ...more,
+  });
+  const cut = (id: string, more: object = {}) => ({
+    id,
+    namespace: `ns${id}`,
+    title: "The Seven Enchantments",
+    description: "The Seven Enchantments",
+    seller: { name: "Revolt Entertainment" },
+    productSlug: "the-seven-enchantments/home",
+    offerMappings: null,
+    tags: [{ id: 9547, name: "Windows" }],
+    price: {
+      price: { originalPrice: 999, discountPrice: 0 },
+      appliedRules: [{ startDate: "2026-12-22T16:00:00.000Z", endDate: "2026-12-29T16:00:00.000Z", discountSetting: { discountPercentage: 0 } }],
+    },
+    ...more,
+  });
+  const read = (phones: unknown[], cuts: unknown[]) => parseEgdata(egdataAnswer.parse({ data: phones, meta: {} }), egdataAnswer.parse({ data: cuts }), now);
+
+  it("makes one phone game out of the Android and the iPhone edition", () => {
+    const [calico, ...rest] = read([phone("aaa", { id: "39071" }), phone("bbb", { name: "iOS", id: "x" }, { title: "Calico for iOS" })], []);
+    expect(rest).toEqual([]);
+    expect(calico).toMatchObject({
+      title: "Calico",
+      store: "epic",
+      device: "mobile",
+      platforms: ["android", "ios"],
+      official: true,
+      priceCents: 1199,
+      url: "https://store.epicgames.com/en-US/p/calico-aaa",
+      imageUrl: "https://cdn1.epicgames.com/w.jpg",
+      offers: [
+        { namespace: "92e8ff", id: "aaa", platform: "android" },
+        { namespace: "92e8ff", id: "bbb", platform: "ios" },
+      ],
+    });
+    expect(calico.endsAt?.toISOString()).toBe("2026-12-31T16:00:00.000Z");
+  });
+
+  it("finds the games developers give away themselves", () => {
+    const [game] = read([], [cut("1")]);
+    expect(game).toMatchObject({ title: "The Seven Enchantments", device: "pc", platforms: ["windows"], official: false, priceCents: 999, blurb: null });
+    expect(game.url).toBe("https://store.epicgames.com/en-US/p/the-seven-enchantments");
+    expect(game.offers).toEqual([{ namespace: "ns1", id: "1", platform: "windows" }]);
+    expect(game.endsAt?.toISOString()).toBe("2026-12-29T16:00:00.000Z");
+  });
+
+  it("leaves out what nobody can order, what is not free now, and what it cannot place", () => {
+    const rule = (from: string, to: string | null, discountPercentage: number) => ({
+      price: { price: { originalPrice: 999, discountPrice: 0 }, appliedRules: [{ startDate: from, endDate: to, discountSetting: { discountPercentage } }] },
+    });
+    const odd = [
+      cut("2", { isCodeRedemptionOnly: true }),
+      cut("3", { prePurchase: true }),
+      cut("4", { seller: { name: "Epic Dev Test Account" } }),
+      cut("5", rule("2026-12-22T16:00:00Z", null, 0)),
+      cut("6", rule("2026-12-20T16:00:00Z", "2026-12-24T16:00:00Z", 0)),
+      cut("7", rule("2026-12-27T16:00:00Z", "2026-12-29T16:00:00Z", 0)),
+      cut("8", { price: { price: { originalPrice: 0, discountPrice: 0 } } }),
+      { nonsense: true },
+    ];
+    expect(read([phone("ccc", { id: "9547" })], odd)).toEqual([]);
+    expect(read([], [])).toEqual([]);
+    expect(() => read([{ nonsense: true }], [])).toThrow("api.egdata.app sent an unexpected answer (offers not recognised)");
+  });
+});
+
+describe("past giveaways", () => {
+  it("knows each earlier span once, newest first, and forgets the mystery names", () => {
+    const row = (title: string, from: string, to: string) => ({ title, startDate: `${from}T15:00:00.000Z`, endDate: `${to}T15:00:00.000Z` });
+    const past = parseEpicPast({
+      games: [
+        row("Deathloop", "2025-06-05", "2025-06-12"),
+        row("DEATHLOOP™", "2026-12-25", "2026-12-26"),
+        row("DEATHLOOP", "2025-06-05", "2025-06-12"),
+        row("Mystery Game 4", "2025-12-20", "2025-12-21"),
+      ],
+    });
+    expect([...past]).toEqual([
+      ["deathloop", [{ from: "2026-12-25", to: "2026-12-26" }, { from: "2025-06-05", to: "2025-06-12" }]],
+    ]);
   });
 });
 
@@ -226,6 +361,40 @@ describe("steam", () => {
 });
 
 describe("steam facts", () => {
+  it("reads genre, developer and release day from the page of the game", async () => {
+    const page = (data: object) => JSON.stringify({ "1252330": { success: true, data: { type: "game", name: "DEATHLOOP", ...data } } });
+    const ask = (data: object) =>
+      steamFacts(fakeContext([{ match: "/search/results/", body: fixture("steam-search-deathloop.json") }, { match: "/api/appdetails", body: page(data) }]), "DEATHLOOP");
+    const full = await ask({
+      short_description: "Break the <b>loop</b>.",
+      genres: [{ id: "1", description: "Action" }, { id: "37", description: "Free To Play" }],
+      developers: ["Arkane Studios", "Someone"],
+      release_date: { coming_soon: false, date: "Sep 13, 2021" },
+    });
+    expect(full).toMatchObject({ blurb: "Break the loop.", genres: ["Action"], developer: "Arkane Studios, Someone", released: "Sep 13, 2021" });
+    expect(await ask({ release_date: { coming_soon: true, date: "2027" } })).toMatchObject({ genres: [], developer: null, released: null });
+  });
+
+  it("prefers what players call a game over its official genres, and asks for the names once", async () => {
+    const page = JSON.stringify({ "1252330": { success: true, data: { type: "game", name: "DEATHLOOP", genres: [{ id: "1", description: "Action" }] } } });
+    const names = [
+      { tagid: 1663, name: "FPS" },
+      { tagid: 19, name: "Action" },
+      { tagid: 1687, name: "Stealth" },
+      { tagid: 3839, name: "First-Person" },
+      { tagid: 4182, name: "Singleplayer" },
+    ];
+    const search = { match: "/search/results/", body: fixture("steam-search-deathloop.json") };
+    const ctx = fakeContext([search, { match: "/api/appdetails", body: page }, { match: "/tagdata/", body: JSON.stringify(names) }]);
+    const tagNames = steamTagNames(ctx);
+    expect(await steamFacts(ctx, "DEATHLOOP", {}, tagNames)).toMatchObject({ genres: ["FPS", "Action", "Stealth"] });
+    await steamFacts(ctx, "DEATHLOOP", {}, tagNames);
+    expect(ctx.calls.filter((url) => url.includes("/tagdata/"))).toHaveLength(1);
+
+    const without = fakeContext([search, { match: "/api/appdetails", body: page }]);
+    expect(await steamFacts(without, "DEATHLOOP", {}, steamTagNames(without))).toMatchObject({ genres: ["Action"] });
+  });
+
   it("finds DEATHLOOP with its price before discount and rating", () => {
     const facts = steamFactsFrom(steamSearchAnswer.parse(json("steam-search-deathloop.json")), "Deathloop");
     expect(facts).toMatchObject({ appId: 1252330, title: "DEATHLOOP", priceCents: 5999, rating: { percent: 76, count: 12278 } });

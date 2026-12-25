@@ -35,9 +35,15 @@ export const viewport: Viewport = {
   colorScheme: "light dark",
 };
 
+/** Runs before anything is painted. The size of a screen or a touch panel says nothing: many laptops have one. */
+const MARK_PHONES = `if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)) document.documentElement.dataset.phone = "";`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={archivo.variable}>
+    <html lang="en" className={archivo.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: MARK_PHONES }} />
+      </head>
       <body className="font-sans antialiased">{children}</body>
     </html>
   );

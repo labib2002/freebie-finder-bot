@@ -1,9 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { Me } from "../people/api.ts";
-import type { Item } from "./item.ts";
-import { type Mine, NOTHING, follow, giveUp, heard, nextLoad, recall, signedIn, take, toSend } from "./owned.ts";
+import type { Me, Owned } from "../people/api.ts";
+import { type Game, type Mine, NOTHING, follow, giveUp, heard, nextLoad, recall, signedIn, take, toSend } from "./owned.ts";
 
 const KEY = "freebies:mine";
 const listeners = new Set<() => void>();
@@ -92,9 +91,11 @@ function change(next: Mine) {
   if (next.person) talk().catch(() => {});
 }
 
-export const have = (...items: Item[]) => change(take(read(), items, Date.now()));
+export const have = (...games: Game[]) => change(take(read(), games, Date.now()));
+/** Takes back a removal, date included. */
+export const haveAgain = (entry: Owned) => change(take(read(), [entry], entry.at));
 export const haveNot = (game: string) => change(giveUp(read(), game));
-export const opened = (...items: Item[]) => write(follow(read(), items, Date.now()));
+export const opened = (...games: Game[]) => write(follow(read(), games, Date.now()));
 export const notYet = () => write({ ...read(), opened: [] });
 export const hideMine = (hide: boolean) => write({ ...read(), hide });
 

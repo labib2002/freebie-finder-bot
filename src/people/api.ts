@@ -1,5 +1,6 @@
 import type { LoginKind } from "../db/schema.ts";
 import type { Device, Store } from "../engine/types.ts";
+import type { Code } from "../site/qr.ts";
 
 /** A game somebody has, as the browser keeps it. Times are epoch milliseconds. */
 export interface Owned {
@@ -32,6 +33,8 @@ export interface GamesChange {
 export interface TelegramSignIn {
   /** Opens the bot. */
   link: string;
+  /** The same link, for the phone. */
+  code: Code;
   /** The person picks this number in the bot. */
   number: number;
   expiresAt: number;

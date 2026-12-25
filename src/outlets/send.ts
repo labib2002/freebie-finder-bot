@@ -1,6 +1,7 @@
 import { config } from "../config.ts";
 import type { OutgoingMessage } from "../db/schema.ts";
 import { sendDiscord } from "./discord.ts";
+import { sendEmail } from "./email.ts";
 import { sendPush } from "./push.ts";
 import { type Telegram, TelegramError } from "./telegram.ts";
 import type { Send, SendOutcome } from "./types.ts";
@@ -23,14 +24,24 @@ function failure(error: unknown, subscriber: boolean): SendOutcome {
   return { ok: false, error: text, permanent: true };
 }
 
+/** Personal messages only: remembers that this person has the game, or takes it back. */
+export const haveButton = (giveawayId: number, have: boolean) =>
+  have ? { text: "\u2713 You have it", callback_data: `drop:${giveawayId}` } : { text: "I have it", callback_data: `have:${giveawayId}` };
+
+function keyboard({ button, more = [], giveawayId }: OutgoingMessage, subscriber: boolean) {
+  const rows: Record<string, string>[][] = button ? [[{ text: button.text, url: button.url }]] : [];
+  for (let i = 0; i < more.length; i += 2) rows.push(more.slice(i, i + 2).map(({ text, url }) => ({ text, url })));
+  if (subscriber && giveawayId) rows.push([haveButton(giveawayId, false)]);
+  return rows.length ? { inline_keyboard: rows } : undefined;
+}
+
 async function telegramSend(
   telegram: Telegram,
   chatId: string,
   message: OutgoingMessage,
   subscriber: boolean,
 ): Promise<SendOutcome> {
-  const markup = message.button ? { inline_keyboard: [[{ text: message.button.text, url: message.button.url }]] } : undefined;
-  const common = { chat_id: chatId, parse_mode: "HTML", reply_markup: markup };
+  const common = { chat_id: chatId, parse_mode: "HTML", reply_markup: keyboard(message, subscriber) };
 
   if (message.editMessageId) {
     const target = { ...common, message_id: Number(message.editMessageId) };
@@ -98,6 +109,7 @@ export function createSend({ telegram, fetchImpl = fetch }: { telegram: Telegram
           return { ok: false, error: `Subscriber for ${outlet} is missing`, permanent: true };
         }
         if (subscriber.kind === "push") return await sendPush(subscriber, message);
+        if (subscriber.kind === "email") return await sendEmail(subscriber, message);
         return await viaTelegram(subscriber.address, "The subscriber's chat", message, true);
       }
       return { ok: false, error: `Unknown outlet ${outlet}`, permanent: true };

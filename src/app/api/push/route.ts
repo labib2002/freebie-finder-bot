@@ -1,13 +1,13 @@
-import { createHash } from "node:crypto";
 import { and, count, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import { config } from "../../../config.ts";
 import { database } from "../../../db/client.ts";
-import { readState, writeState } from "../../../db/queries.ts";
 import { subscribers } from "../../../db/schema.ts";
 import { HOUR } from "../../../engine/clock.ts";
 import { DEFAULT_STORES } from "../../../engine/types.ts";
 import { isPushEndpoint, usableKeys } from "../../../outlets/push.ts";
+import { visitor } from "../../../people/session.ts";
+import { allow } from "../../limits.ts";
 
 const subscription = z.object({
   endpoint: z.string().max(2000),
@@ -30,25 +30,7 @@ const NEW_PER_HOUR = 1000;
 const NEW_PER_CALLER = 10;
 const BUSY = "Too many new browsers right now. Try again in an hour.";
 
-type Callers = { hour: string; counts: Record<string, number> };
-
 const configured = () => Boolean(config.push.publicKey && config.push.privateKey);
-
-function ipv6Prefix(ip: string): string {
-  const [left, right] = ip.split("::");
-  const head = left ? left.split(":") : [];
-  const tail = right === undefined ? [] : right ? right.split(":") : [];
-  const groups = right === undefined ? head : [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill("0"), ...tail];
-  return groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, "")).join(":");
-}
-
-function caller(request: Request): string {
-  const ip = (request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",")[0] || "").trim().toLowerCase();
-  const v4 = /^(?:::ffff:)?(\d+\.\d+\.\d+\.\d+)(?::\d+)?$/.exec(ip);
-  if (v4) return v4[1];
-  if (!ip.includes(":")) return ip || "unknown";
-  return ipv6Prefix(ip.replace(/^\[|\](?::\d+)?$/g, "").replace(/%.*$/, ""));
-}
 
 export async function POST(request: Request) {
   if (!configured()) return answer(503, { error: "Browser alerts are not set up" });
@@ -57,6 +39,8 @@ export async function POST(request: Request) {
     return answer(400, { error: "Not a valid push subscription" });
   }
   const db = await database();
+  const now = new Date();
+  const person = await visitor(db, request, now);
   const [known] = await db
     .select({ id: subscribers.id })
     .from(subscribers)
@@ -65,23 +49,17 @@ export async function POST(request: Request) {
     const [recent] = await db
       .select({ n: count() })
       .from(subscribers)
-      .where(and(eq(subscribers.kind, "push"), gt(subscribers.createdAt, new Date(Date.now() - HOUR))));
+      .where(and(eq(subscribers.kind, "push"), gt(subscribers.createdAt, new Date(now.getTime() - HOUR))));
     if (recent.n >= NEW_PER_HOUR) return answer(429, { error: BUSY });
-    const now = new Date();
-    const hour = now.toISOString().slice(0, 13);
-    const who = createHash("sha256").update(`${caller(request)}\n${hour}\n${config.push.privateKey}`).digest("base64url");
-    const stored = await readState<Callers>(db, "push-callers");
-    const counts = stored?.hour === hour ? stored.counts : {};
-    if ((counts[who] ?? 0) >= NEW_PER_CALLER) return answer(429, { error: BUSY });
-    await writeState(db, "push-callers", { hour, counts: { ...counts, [who]: (counts[who] ?? 0) + 1 } } satisfies Callers, now);
+    if (!(await allow(db, "push", request, NEW_PER_CALLER, now))) return answer(429, { error: BUSY });
   }
   const pushKeys = { p256dh: input.keys.p256dh, auth: input.keys.auth };
   await db
     .insert(subscribers)
-    .values({ kind: "push", address: input.endpoint, pushKeys, level: input.level, stores: DEFAULT_STORES, createdAt: new Date() })
+    .values({ kind: "push", address: input.endpoint, pushKeys, level: input.level, stores: DEFAULT_STORES, personId: person?.id ?? null, createdAt: now })
     .onConflictDoUpdate({
       target: subscribers.address,
-      set: { pushKeys, level: input.level, pausedAt: null, goneAt: null },
+      set: { pushKeys, level: input.level, pausedAt: null, goneAt: null, ...(person ? { personId: person.id } : {}) },
     });
   return answer(200, { ok: true, level: input.level });
 }

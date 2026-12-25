@@ -26,6 +26,8 @@ export interface SteamRow {
   rating: Rating | null;
   platforms: Platform[];
   capsuleUrl: string | null;
+  /** What its players call it, as Steam numbers, most agreed first. */
+  tags: number[];
 }
 
 const PLATFORM_CLASSES: Record<string, Platform> = { win: "windows", mac: "mac", linux: "linux" };
@@ -57,6 +59,7 @@ function parseRow(html: string): SteamRow | null {
     rating: tooltip ? parseRating(tooltip) : null,
     platforms: [...new Set(platforms)],
     capsuleUrl: html.match(/<div class="search_capsule"><img src="([^"]+)"/)?.[1] ?? null,
+    tags: (html.match(/data-ds-tagids="\[([\d,]+)\]"/)?.[1] ?? "").split(",").filter(Boolean).map(Number),
   };
 }
 
@@ -141,6 +144,9 @@ export const steamAppDetails = z.record(
         name: z.string(),
         short_description: z.string().nullish(),
         header_image: z.string().nullish(),
+        genres: z.array(z.object({ description: z.string() })).nullish(),
+        developers: z.array(z.string()).nullish(),
+        release_date: z.object({ coming_soon: z.boolean().nullish(), date: z.string().nullish() }).nullish(),
       })
       .nullish(),
   }),

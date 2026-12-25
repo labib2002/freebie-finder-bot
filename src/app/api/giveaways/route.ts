@@ -1,7 +1,8 @@
+import { config } from "../../../config.ts";
 import { database } from "../../../db/client.ts";
 import { getHome } from "../../../db/queries.ts";
 import type { Giveaway } from "../../../db/schema.ts";
-import { GAMERPOWER, STORE_LABEL, foundByGamerPower } from "../../../format.ts";
+import { GAMERPOWER, STORE_LABEL, claimLinks, foundByGamerPower } from "../../../format.ts";
 
 function publicGiveaway(g: Giveaway) {
   return {
@@ -12,15 +13,21 @@ function publicGiveaway(g: Giveaway) {
     device: g.device,
     platforms: g.platforms,
     url: g.url,
+    /** Fastest first. */
+    claim: claimLinks(g, config.appUrl),
     via: g.via,
     priceCents: g.priceCents,
     imageUrl: g.imageUrl,
+    genres: g.genres ?? [],
+    developer: g.developer,
+    released: g.released,
     tier: g.tier,
     rating: g.ratingPercent != null && g.ratingCount ? { percent: g.ratingPercent, count: g.ratingCount } : null,
     startsAt: g.startsAt?.toISOString() ?? null,
     endsAt: g.endsAt?.toISOString() ?? null,
     endsExact: g.endsExact,
     firstSeenAt: g.firstSeenAt.toISOString(),
+    freeBefore: g.earlier ?? [],
     foundThrough: foundByGamerPower(g) ? GAMERPOWER : null,
   };
 }

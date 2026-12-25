@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach } from "vitest";
 import { writeState } from "../src/db/queries.ts";
 import { type PassDeps, runPass } from "../src/engine/pass.ts";
 import type { Facts } from "../src/engine/rate.ts";
+import type { Past } from "../src/engine/sources/epic-past.ts";
 import type { ShopRecord } from "../src/engine/sources/itch.ts";
 import { type Db, at, finding, mailbox, shop, testDb } from "./helpers.ts";
 
@@ -22,7 +23,7 @@ export function useStore() {
   return store;
 }
 
-export const DEATHLOOP: Facts = { appId: 1252330, priceCents: 5999, rating: { percent: 76, count: 12278 }, imageUrl: null, blurb: "Break the loop." };
+export const DEATHLOOP: Facts = { appId: 1252330, priceCents: 5999, rating: { percent: 76, count: 12278 }, imageUrl: null, blurb: "Break the loop.", genres: ["Action"], developer: "Arkane Studios", released: "Sep 13, 2021" };
 
 export function world(db: Db, start: string) {
   let clock = at(start);
@@ -30,6 +31,7 @@ export function world(db: Db, start: string) {
   const mail = mailbox();
   const steam = new Map<string, Facts | Error>([["DEATHLOOP", DEATHLOOP]]);
   const itch = new Map<string, ShopRecord | Error>();
+  const past: Past = new Map();
   const deps: PassDeps = {
     db,
     sources: Object.values(shops).map((s) => s.source),
@@ -43,6 +45,7 @@ export function world(db: Db, start: string) {
       return known ?? null;
     },
     resolveLink: async () => null,
+    askPast: async () => past,
     askItch: async (_ctx, url) => {
       const answer = itch.get(url);
       if (answer instanceof Error) throw answer;
@@ -55,6 +58,7 @@ export function world(db: Db, start: string) {
     mail,
     steam,
     itch,
+    past,
     deps,
     pass: async (when?: string) => {
       if (when) clock = at(when);

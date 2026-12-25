@@ -4,7 +4,7 @@ import { getHome } from "../../db/queries.ts";
 import type { Giveaway } from "../../db/schema.ts";
 import { titleKey } from "../../engine/identity.ts";
 import type { Upcoming } from "../../engine/types.ts";
-import { onStore } from "../../format.ts";
+import { claimLinks, onStore } from "../../format.ts";
 
 const HOUR = 3600_000;
 
@@ -45,6 +45,7 @@ const host = () => new URL(config.appUrl).hostname;
 
 function giveawayEvent(g: Giveaway, now: Date): string[] {
   const end = g.endsAt!;
+  const [{ url }] = claimLinks(g, config.appUrl);
   const when = g.endsExact
     ? [`DTSTART:${stamp(new Date(end.getTime() - HOUR))}`, `DTEND:${stamp(end)}`]
     : [`DTSTART;VALUE=DATE:${dayStamp(end)}`, `DTEND;VALUE=DATE:${nextDay(dayStamp(end))}`];
@@ -54,8 +55,8 @@ function giveawayEvent(g: Giveaway, now: Date): string[] {
     `DTSTAMP:${stamp(now)}`,
     ...when,
     `SUMMARY:${escapeText(`Last chance: ${g.title} is free${onStore(g.store)}`)}`,
-    `DESCRIPTION:${escapeText(`Claim it before the giveaway ends: ${g.url}`)}`,
-    `URL:${g.url}`,
+    `DESCRIPTION:${escapeText(`Claim it before the giveaway ends: ${url}`)}`,
+    `URL:${url}`,
     "TRANSP:TRANSPARENT",
     "END:VEVENT",
   ];

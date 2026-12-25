@@ -4,6 +4,7 @@ import type { Db } from "../db/client.ts";
 import { claimable, readState, readUpcoming, writeState } from "../db/queries.ts";
 import { type Giveaway, deliveries, giveaways, subscribers } from "../db/schema.ts";
 import { announcement, ended, roundup } from "../outlets/messages.ts";
+import { whoHas } from "../people/games.ts";
 import { DAY, HOUR, after, before, localTime } from "./clock.ts";
 import { type Letter, editable, enqueue } from "./outbox.ts";
 import { TIERS } from "./types.ts";
@@ -83,7 +84,7 @@ const markAnnounced = (db: Db, list: Giveaway[], now: Date) =>
     .set({ announcedAt: now })
     .where(inArray(giveaways.id, list.map((g) => g.id)));
 
-/** Personal alerts, for games that are new or that turned out better than first judged. */
+/** Personal alerts, for games that are new or that turned out better than first judged. Nobody hears about a game they have. */
 export async function alertSubscribers(db: Db, candidates: Giveaway[], now: Date): Promise<number> {
   if (!candidates.length) return 0;
   const fresh = await db
@@ -91,12 +92,13 @@ export async function alertSubscribers(db: Db, candidates: Giveaway[], now: Date
     .from(giveaways)
     .where(and(claimable(now), inArray(giveaways.id, candidates.map((g) => g.id))));
   const news = fresh.filter((g) => isNews(g, now)).sort(byWorth);
-  const people = await db.select().from(subscribers).where(and(isNull(subscribers.pausedAt), isNull(subscribers.goneAt)));
-  const letters = people.flatMap((person) =>
+  const readers = await db.select().from(subscribers).where(and(isNull(subscribers.pausedAt), isNull(subscribers.goneAt)));
+  const has = await whoHas(db, readers.flatMap((reader) => reader.personId ?? []), news);
+  const letters = readers.flatMap((reader) =>
     news
-      .filter((g) => wants(person, g))
+      .filter((g) => wants(reader, g) && !has(reader.personId, g))
       .slice(0, ALERTS_PER_PASS)
-      .map((g) => letterFor(`sub:${person.id}`, g, now)),
+      .map((g) => letterFor(`sub:${reader.id}`, g, now)),
   );
   return enqueue(db, letters, now);
 }
@@ -131,13 +133,14 @@ export async function sendRoundupIfDue(db: Db, now: Date): Promise<number> {
   if (unjudged.length) return 0;
   const live = await db.select().from(giveaways).where(claimable(now));
   const tomorrow = after(now, DAY);
+  const epic = live.filter((g) => g.store === "epic" && g.firstSeenAt > before(now, DAY)).sort(byWorth);
   const closing = live
     .filter((g) => g.announcedAt && g.announcedAt <= before(now, JUST_SAID) && g.tier !== "small" && g.endsAt && g.endsAt <= tomorrow)
     .sort((a, b) => a.endsAt!.getTime() - b.endsAt!.getTime());
   const upcoming = (await readUpcoming(db, now)).filter((item) => item.startsAt <= after(now, 2 * DAY));
 
   const liveCount = live.filter((g) => g.store !== "prime").length;
-  const message = roundup({ fresh, closing, upcoming, liveCount }, now);
+  const message = roundup({ fresh, closing, epic, upcoming, liveCount }, now);
   const queued = message
     ? await enqueue(db, publicOutlets().map((outlet) => ({ outlet, kind: "roundup", dedupeKey: `roundup:${date}`, message })), now)
     : 0;

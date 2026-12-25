@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Fragment } from "react";
 import { PLATFORM_LABEL, placeText, price } from "../format.ts";
 import { Barcode } from "./Barcode.tsx";
 import { useDeadline } from "./Clock.tsx";
@@ -41,6 +42,31 @@ export function platformsText(item: Pick<Item, "platforms" | "device">): string 
   return names.length > 3 ? `${names.slice(0, 3).join(", ")} and more` : names.join(", ");
 }
 
+export const ratingText = ({ rating }: Pick<Item, "rating">) => (rating ? `${rating.percent}% liked it on Steam` : null);
+
+/** What kind of game it is and how players liked it, as far as it is known. */
+export const aboutParts = (item: Pick<Item, "genres" | "rating">) =>
+  [item.genres.slice(0, 2).join(", "), ratingText(item)].filter((part): part is string => Boolean(part));
+
+/** Words joined with a dot that screen readers hear as a comma. */
+export function Joined({ parts }: { parts: string[] }) {
+  return (
+    <>
+      {parts.map((part, i) => (
+        <Fragment key={i}>
+          {i > 0 ? (
+            <>
+              <span aria-hidden="true"> · </span>
+              <span className="sr-only">, </span>
+            </>
+          ) : null}
+          {part}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 export function Label({
   item,
   size = "md",
@@ -55,6 +81,7 @@ export function Label({
   const s = sizes[size];
   const deadline = useDeadline(item.endsAt, item.endsExact);
   const Heading = heading;
+  const about = aboutParts(item);
   return (
     <div className="on-label overflow-hidden rounded-sm bg-label text-label-ink shadow-[0_1px_0_rgb(0_0_0/0.25)]">
       {deadline.urgent ? (
@@ -75,11 +102,13 @@ export function Label({
               )}
             </Heading>
             <p className={`mt-1 ${s.small}`}>
-              {placeText(item)}
-              <span aria-hidden="true"> · </span>
-              <span className="sr-only">, </span>
-              {platformsText(item)}
+              <Joined parts={[placeText(item), platformsText(item)]} />
             </p>
+            {about.length ? (
+              <p className={`mt-0.5 ${s.small}`}>
+                <Joined parts={about} />
+              </p>
+            ) : null}
           </div>
           {item.priceCents ? (
             <p className={`shrink-0 text-right leading-none ${s.small}`}>

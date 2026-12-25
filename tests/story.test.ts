@@ -65,6 +65,36 @@ describe("the life of a giveaway", () => {
     expect(rows.map((r) => r.slug)).toEqual(["deathloop-epic", "deathloop-epic-2"]);
   });
 
+  it("remembers giveaways from before this project existed", async () => {
+    const w = world("2026-12-25T16:05:00Z");
+    w.past.set("deathloop", [
+      { from: "2026-12-25", to: "2026-12-26" },
+      { from: "2025-06-05", to: "2025-06-12" },
+    ]);
+    w.epic.findings = [deathloopAtEpic("2026-12-25", "2026-12-26")];
+    await w.pass();
+    const [g] = await store.db.select().from(giveaways);
+    expect(g.earlier).toEqual([{ from: "2025-06-05", to: "2025-06-12" }]);
+    expect(w.mail.to("channel")[0].message.html).toContain("It was also free in June 2025, so you may already have it.");
+  });
+
+  it("posts all the same when the list of past giveaways does not answer", async () => {
+    const w = world("2026-12-25T16:05:00Z");
+    w.deps.askPast = async () => {
+      throw new Error("503");
+    };
+    w.epic.findings = [deathloopAtEpic("2026-12-25", "2026-12-26")];
+    await w.pass();
+    expect(w.mail.to("channel")).toHaveLength(1);
+    const [waiting] = await store.db.select().from(giveaways);
+    expect(waiting.earlier).toBeNull();
+    w.deps.askPast = async () => new Map();
+    await w.pass("2026-12-25T16:20:00Z");
+    const [asked] = await store.db.select().from(giveaways);
+    expect(asked.earlier).toEqual([]);
+    expect(w.mail.arrived).toHaveLength(1);
+  });
+
   it("corrects the message when the deadline moves", async () => {
     const w = world("2026-12-25T16:05:00Z");
     w.epic.findings = [deathloopAtEpic("2026-12-25", "2026-12-26")];

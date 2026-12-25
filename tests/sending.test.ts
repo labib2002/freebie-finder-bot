@@ -1,9 +1,11 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { writeState } from "../src/db/queries.ts";
-import { deliveries, subscribers } from "../src/db/schema.ts";
+import { deliveries, giveaways, subscribers } from "../src/db/schema.ts";
 import { MINUTE } from "../src/engine/clock.ts";
 import { runPass } from "../src/engine/pass.ts";
+import { addGames } from "../src/people/games.ts";
+import { personFor } from "../src/people/people.ts";
 import { at, finding } from "./helpers.ts";
 import { deathloopAtEpic, rulebound, useStore, world as newWorld } from "./world.ts";
 
@@ -173,6 +175,40 @@ describe("who hears what", () => {
     expect(w.mail.to("sub:1")).toHaveLength(0);
   });
 
+  it("stays quiet about a game the person already has", async () => {
+    const w = world("2025-06-05T15:05:00Z");
+    w.epic.findings = [deathloopAtEpic("2025-06-05", "2025-06-12")];
+    await w.pass();
+    const [old] = await store.db.select().from(giveaways);
+    w.epic.findings = [];
+    await w.pass("2025-06-12T16:05:00Z");
+
+    const ann = await personFor(store.db, { kind: "telegram", subject: "1", label: "Ann" }, w.now());
+    await addGames(store.db, ann.id, [{ giveaway: old, at: old.firstSeenAt }]);
+    await store.db.insert(subscribers).values([{ ...person("1", "all"), personId: ann.id }, person("2", "all")]);
+    w.mail.clear();
+    w.epic.findings = [deathloopAtEpic("2026-12-25", "2026-12-26")];
+    await w.pass("2026-12-25T16:05:00Z");
+    expect(w.mail.to("sub:1")).toHaveLength(0);
+    expect(w.mail.to("sub:2")).toHaveLength(1);
+    expect(w.mail.to("channel")).toHaveLength(1);
+  });
+
+  it("drops a waiting message once the person says they have the game", async () => {
+    const w = world("2026-12-25T16:05:00Z");
+    w.epic.findings = [deathloopAtEpic("2026-12-25", "2026-12-26")];
+    const ann = await personFor(store.db, { kind: "telegram", subject: "1", label: "Ann" }, w.now());
+    await store.db.insert(subscribers).values([{ ...person("1", "all"), personId: ann.id }]);
+    w.mail.next("sub:1", { ok: false, error: "Bad Gateway" });
+    await w.pass();
+    const [g] = await store.db.select().from(giveaways);
+    await addGames(store.db, ann.id, [{ giveaway: g, at: w.now() }]);
+    await w.pass("2026-12-25T16:20:00Z");
+    expect(w.mail.to("sub:1")).toHaveLength(0);
+    const [row] = await store.db.select().from(deliveries).where(eq(deliveries.outlet, "sub:1"));
+    expect(row).toMatchObject({ status: "failed", error: "already has it" });
+  });
+
   it("keeps Prime games to the roundup, and mentions what ends before the next one", async () => {
     const w = world("2026-12-25T10:00:00Z");
     w.epic.findings = [deathloopAtEpic("2026-12-25", "2026-12-26")];
@@ -189,7 +225,7 @@ describe("who hears what", () => {
   it("does not call an old giveaway news when it first hears of it", async () => {
     const w = world("2026-12-25T17:00:00Z");
     await store.db.insert(subscribers).values(person("1", "all"));
-    w.steam.set("GigaBash", { appId: 1546400, priceCents: 2499, rating: { percent: 95, count: 1384 }, imageUrl: null, blurb: null });
+    w.steam.set("GigaBash", { appId: 1546400, priceCents: 2499, rating: { percent: 95, count: 1384 }, imageUrl: null, blurb: null, genres: [], developer: null, released: null });
     w.gamerpower.findings = [finding({ store: "stove", title: "GigaBash", priceCents: 2499, startsAt: at("2026-01-01T08:53:18Z") })];
     await w.pass();
     expect(w.mail.arrived).toHaveLength(0);

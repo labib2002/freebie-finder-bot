@@ -2,7 +2,7 @@ import { connection, migrate } from "../src/db/client.ts";
 import { writeState } from "../src/db/queries.ts";
 import { type NewGiveaway, giveaways, passes, sourceHealth, state } from "../src/db/schema.ts";
 import { titleKey } from "../src/engine/identity.ts";
-import type { Device, Platform, SourceId, Store, Tier, Upcoming } from "../src/engine/types.ts";
+import type { Device, EpicOffer, Platform, SourceId, Span, Store, Tier, Upcoming } from "../src/engine/types.ts";
 import type { BotIdentity } from "../src/outlets/types.ts";
 
 if (process.env.DATABASE_URL) throw new Error("dev-seed only fills the local database. Unset DATABASE_URL.");
@@ -16,6 +16,7 @@ const endOfDay = (inDays: number) => {
   const d = days(inDays);
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 59));
 };
+const offer = (namespace: string, id: string, platform: EpicOffer["platform"] = "windows"): EpicOffer => ({ namespace, id, platform });
 const gp = (file: string) => `https://www.gamerpower.com/offers/1b/${file}.jpg`;
 
 interface Seed {
@@ -37,6 +38,11 @@ interface Seed {
   steamAppId?: number;
   via?: string;
   endedAt?: Date;
+  offers?: EpicOffer[];
+  genres?: string[];
+  developer?: string;
+  released?: string;
+  earlier?: Span[];
 }
 
 const seeds: Seed[] = [
@@ -56,6 +62,11 @@ const seeds: Seed[] = [
       "Two rival assassins are trapped in a time loop on the island of Blackreef, doomed to repeat the same day for eternity. Break the loop by eliminating eight key targets before the day resets.",
     rating: [76, 12278],
     steamAppId: 1252330,
+    offers: [offer("7dee3ddeac7d427eb35def472be64d9c", "b1f88c2f7d114879838a3e79d1d6f163")],
+    genres: ["Action"],
+    developer: "Arkane Studios",
+    released: "Sep 13, 2021",
+    earlier: [{ from: "2025-06-05", to: "2025-06-12" }],
   },
   {
     title: "GigaBash",
@@ -69,6 +80,9 @@ const seeds: Seed[] = [
     sources: ["gamerpower"],
     blurb: "A kaiju brawler where giant monsters wreck whole cities while fighting each other.",
     rating: [89, 3402],
+    genres: ["Action", "Indie"],
+    developer: "Passion Republic Games",
+    released: "Aug 4, 2022",
   },
   {
     title: "Memoria",
@@ -85,6 +99,9 @@ const seeds: Seed[] = [
     official: true,
     blurb: "A point and click adventure about a bird catcher and a princess, told across two timelines.",
     rating: [88, 2176],
+    genres: ["Adventure"],
+    developer: "Daedalic Entertainment",
+    released: "Aug 29, 2013",
   },
   {
     title: "Courier of the Dead",
@@ -98,6 +115,8 @@ const seeds: Seed[] = [
     started: days(-7),
     sources: ["epic", "gamerpower"],
     official: true,
+    offers: [offer("0".repeat(31) + "1", "a".repeat(32))],
+    genres: ["Action", "Indie"],
   },
   {
     title: "Calico",
@@ -110,8 +129,43 @@ const seeds: Seed[] = [
     ends: endOfDay(6),
     exact: false,
     platforms: ["android", "ios"],
-    sources: ["gamerpower"],
+    sources: ["egdata", "gamerpower"],
     official: true,
+    offers: [offer("0".repeat(31) + "2", "b".repeat(32), "android"), offer("0".repeat(31) + "2", "c".repeat(32), "ios")],
+    rating: [91, 3300],
+    genres: ["Casual", "Simulation", "Indie"],
+    developer: "Peachy Keen Games",
+    released: "Mar 9, 2021",
+    blurb: "A day in the life sim where you rebuild a cat cafe in a small town.",
+  },
+  {
+    title: "Pocket Harbour",
+    store: "epic",
+    device: "mobile",
+    tier: "good",
+    price: 799,
+    image: null,
+    url: "https://store.epicgames.com/en-US/mobile",
+    ends: endOfDay(4),
+    exact: false,
+    platforms: ["android"],
+    sources: ["gamerpower"],
+  },
+  {
+    title: "The Seven Enchantments",
+    store: "epic",
+    tier: "small",
+    price: 999,
+    image: null,
+    url: "https://store.epicgames.com/p/the-seven-enchantments-c6d1b5",
+    ends: endOfDay(4),
+    exact: false,
+    sources: ["egdata", "gamerpower"],
+    offers: [offer("432a422aed9c40b687d07679771eb7ca", "bda730ac634349aca51c1e4f74a26d28")],
+    rating: [50, 16],
+    genres: ["Adventure", "Indie"],
+    developer: "Revolt Entertainment",
+    released: "Dec 6, 2025",
   },
   {
     title: "Last Room",
@@ -241,12 +295,18 @@ const seeds: Seed[] = [
   },
 ];
 
+const taken = new Map<string, number>();
+function freeSlug(base: string): string {
+  const n = (taken.get(base) ?? 0) + 1;
+  taken.set(base, n);
+  return n > 1 ? `${base}-${n}` : base;
+}
+
 const rows: NewGiveaway[] = seeds.map((s) => {
   const start = s.started ?? days(-1 - (s.title.length % 5));
   const key = titleKey(s.title);
-  const month = `${start.getUTCFullYear()}${String(start.getUTCMonth() + 1).padStart(2, "0")}`;
   return {
-    slug: `${key}-${s.store}${s.device === "mobile" ? "-mobile" : ""}-${month}`,
+    slug: freeSlug(`${key.replace(/[^a-z0-9-]/g, "") || "game"}-${s.store}`),
     store: s.store,
     device: s.device ?? "pc",
     title: s.title,
@@ -259,6 +319,11 @@ const rows: NewGiveaway[] = seeds.map((s) => {
     priceCents: s.price,
     imageUrl: s.image,
     blurb: s.blurb ?? null,
+    offers: s.offers ?? null,
+    genres: s.genres ?? null,
+    developer: s.developer ?? null,
+    released: s.released ?? null,
+    earlier: s.earlier ?? (s.store === "epic" ? [] : null),
     startsAt: start,
     endsAt: s.ends,
     endsExact: s.exact ?? false,

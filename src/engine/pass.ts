@@ -1,7 +1,7 @@
 import { eq, lt, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { readState, writeState } from "../db/queries.ts";
-import { type PassReport, type SourceReport, deliveries, passes, state } from "../db/schema.ts";
+import { type PassReport, type SourceReport, deliveries, passes, sessions, signIns, state } from "../db/schema.ts";
 import type { BotIdentity, Send } from "../outlets/types.ts";
 import { alertSubscribers, announceWorthy, correctMessages, sendRoundupIfDue } from "./announce.ts";
 import { DAY, HOUR, MINUTE, after, before } from "./clock.ts";
@@ -11,6 +11,7 @@ import { storeLink } from "./identity.ts";
 import { closeFinished, record } from "./ledger.ts";
 import { mergeFindings } from "./merge.ts";
 import { flush } from "./outbox.ts";
+import { type AskPast, rememberPast } from "./past.ts";
 import { type Lookup, rateNew } from "./rate.ts";
 import type { FetchContext, Finding, Source, SourceId, Upcoming } from "./types.ts";
 
@@ -35,6 +36,7 @@ export interface PassDeps {
   lookup: Lookup;
   resolveLink: (ctx: FetchContext, url: string) => Promise<string | null>;
   askItch: AskShop;
+  askPast: AskPast;
   /** Registers the bot with Telegram when needed. */
   setup?: () => Promise<BotIdentity | null>;
   sleep?: (ms: number) => Promise<unknown>;
@@ -84,6 +86,7 @@ export async function runPass(trigger: string, deps: PassDeps): Promise<PassResu
     report.checked = true;
     const rated = await rateNew(db, deps.lookup, startedAt, late);
     if (rated.error) report.notes.push(`ratings: ${rated.error}`);
+    if (!late()) await rememberPast(db, deps.askPast, ctx).catch((error) => report.notes.push(`past giveaways: ${message(error)}`));
 
     report.opened = opened.map((g) => g.title);
     report.ended = closed.map((g) => g.title);
@@ -112,6 +115,8 @@ export async function runPass(trigger: string, deps: PassDeps): Promise<PassResu
   await step("tidying up", async () => {
     await db.delete(passes).where(lt(passes.startedAt, before(startedAt, 14 * DAY)));
     await db.delete(deliveries).where(lt(deliveries.createdAt, before(startedAt, 120 * DAY)));
+    await db.delete(sessions).where(lt(sessions.expiresAt, startedAt));
+    await db.delete(signIns).where(lt(signIns.createdAt, before(startedAt, DAY)));
   });
 
   await db.update(passes).set({ finishedAt: now(), ok, report, error: ok ? null : report.notes.join("; ") }).where(eq(passes.id, pass.id));

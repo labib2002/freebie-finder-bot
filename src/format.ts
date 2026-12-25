@@ -54,7 +54,7 @@ export function placeText({ store, via }: Place): string {
 /** What the claim button says. */
 export function claimText({ store, via, device }: Place & { device: Device }): string {
   if (store === "prime") return "Claim with Prime";
-  if (store === "epic" && device === "mobile") return "Get it in the Epic app";
+  if (store === "epic" && device === "mobile") return "Claim it on your phone";
   if (store !== "other") return `Claim on ${STORE_LABEL[store]}`;
   return via ? `Get a key for ${via}` : "Claim it";
 }
@@ -65,6 +65,12 @@ export const epicOrder = (offers: EpicOffer[]) =>
 
 /** For an order with several games. An iPhone edition would stop the whole order wherever Epic has no iPhone store. */
 export const orderedEdition = (offers: EpicOffer[] | null) => offers?.find((offer) => offer.platform !== "ios") ?? null;
+
+/** One order for all of them. Null when there are not at least two to put into it. */
+export function orderTogether(games: { offers: EpicOffer[] | null }[]): { url: string; count: number } | null {
+  const offers = games.flatMap((g) => orderedEdition(g.offers) ?? []);
+  return offers.length > 1 ? { url: epicOrder(offers), count: offers.length } : null;
+}
 
 export interface Link {
   text: string;
@@ -77,8 +83,15 @@ const EDITION: Record<EpicOffer["platform"], string> = {
   ios: "Claim for iPhone",
 };
 
-/** Where to claim it, fastest first. */
-export function claimLinks(g: Place & { device: Device; url: string; offers: EpicOffer[] | null }): Link[] {
+type Claimable = Place & { slug: string; device: Device; url: string; offers: EpicOffer[] | null };
+
+/** Epic shows its phone games to phones only. Without their number, a computer gets nothing but an advert for the app. */
+export const phoneOnly = (g: Pick<Claimable, "store" | "device" | "offers">) =>
+  g.store === "epic" && g.device === "mobile" && !g.offers?.length;
+
+/** Where to claim it, fastest first. `site` is only needed outside our own pages. */
+export function claimLinks(g: Claimable, site = ""): Link[] {
+  if (phoneOnly(g)) return [{ text: claimText(g), url: `${site}/g/${g.slug}` }];
   if (!g.offers?.length) return [{ text: claimText(g), url: g.url }];
   return [
     ...g.offers.map((offer) => ({ text: EDITION[offer.platform], url: epicOrder([offer]) })),

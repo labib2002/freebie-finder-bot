@@ -12,6 +12,8 @@ export function webhookSecret(token: string): string {
 export const BOT_COMMANDS = [
   { command: "start", description: "Turn alerts on and choose what you hear about" },
   { command: "now", description: "See what is free right now" },
+  { command: "epic", description: "Claim the free Epic games in one order" },
+  { command: "mine", description: "Tick off the games you already have" },
   { command: "settings", description: "Change what you hear about" },
   { command: "status", description: "See when the stores were last checked" },
   { command: "stop", description: "Pause alerts" },

@@ -85,6 +85,32 @@ describe("telegram sends", () => {
     });
   });
 
+  it("puts further links below, and \"I have it\" only where it is personal", async () => {
+    const full = message({
+      button: { text: "Claim for Android", url: "https://a.io/1" },
+      more: [
+        { text: "Claim for iPhone", url: "https://a.io/2" },
+        { text: "Store page", url: "https://a.io/3" },
+      ],
+      giveawayId: 12,
+    });
+    const links = [[{ text: "Claim for Android", url: "https://a.io/1" }], [{ text: "Claim for iPhone", url: "https://a.io/2" }, { text: "Store page", url: "https://a.io/3" }]];
+    const { send, calls } = setup(ok(41), ok(42), ok(43));
+    await send(toChannel(full));
+    await send(toSubscriber(full));
+    await send(toSubscriber(message({ button: null })));
+    expect(calls[0].body.reply_markup).toEqual({ inline_keyboard: links });
+    expect(calls[1].body.reply_markup).toEqual({ inline_keyboard: [...links, [{ text: "I have it", callback_data: "have:12" }]] });
+    expect(calls[2].body.reply_markup).toBeUndefined();
+  });
+
+  it("hands email to the mail server, which is not set up here", async () => {
+    const { send, calls } = setup();
+    const outcome = await send({ ...toSubscriber(message()), subscriber: { ...subscriber, kind: "email", address: "a@example.com" } });
+    expect(outcome).toEqual({ ok: false, error: "Email is not set up", permanent: true });
+    expect(calls).toEqual([]);
+  });
+
   it("sends text without link previews when there is no photo", async () => {
     const { send, calls, methods } = setup(ok(5));
     await send(toChannel(message({ photo: null, silent: false })));

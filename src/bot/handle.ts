@@ -1,12 +1,18 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { config } from "../config.ts";
 import type { Db } from "../db/client.ts";
 import { getHome, lastPassAt } from "../db/queries.ts";
-import { type AlertLevel, type Subscriber, sourceHealth, subscribers } from "../db/schema.ts";
+import { type AlertLevel, type Giveaway, type Subscriber, giveaways, logins, sourceHealth, subscribers } from "../db/schema.ts";
+import { gameKey } from "../engine/identity.ts";
 import { DEFAULT_STORES, STORES, type Store } from "../engine/types.ts";
-import { SOURCE_LABEL, STORE_LABEL, duration } from "../format.ts";
-import { freeNow } from "../outlets/messages.ts";
+import { SOURCE_LABEL, STORE_LABEL, duration, placeText, price } from "../format.ts";
+import { epicNow, freeNow } from "../outlets/messages.ts";
+import { haveButton } from "../outlets/send.ts";
 import type { Telegram } from "../outlets/telegram.ts";
+import { addGames, dropGames, ownedBy, whoHas } from "../people/games.ts";
+import { linkChats, personFor } from "../people/people.ts";
+import { answerWho, askWho } from "./sign-in.ts";
 
 export interface BotDeps {
   db: Db;
@@ -15,15 +21,17 @@ export interface BotDeps {
 }
 
 const chat = z.object({ id: z.number(), type: z.string() });
+const buttons = z.array(z.array(z.looseObject({ callback_data: z.string().optional() })));
+type Buttons = z.infer<typeof buttons>;
 
 const updateSchema = z.object({
   message: z.object({ message_id: z.number(), chat, text: z.string().optional() }).optional(),
   callback_query: z
     .object({
       id: z.string(),
-      from: z.object({ id: z.number() }),
+      from: z.object({ id: z.number(), first_name: z.string().optional(), username: z.string().optional() }),
       data: z.string().optional(),
-      message: z.object({ message_id: z.number(), chat }).optional(),
+      message: z.object({ message_id: z.number(), chat, reply_markup: z.object({ inline_keyboard: buttons }).optional() }).optional(),
     })
     .optional(),
   my_chat_member: z.object({ chat, new_chat_member: z.object({ status: z.string() }) }).optional(),
@@ -42,7 +50,7 @@ const STORE_GROUPS: { key: string; text: string; stores: Store[] }[] = [
   { key: "other", text: "Other stores", stores: OTHER_STORES },
 ];
 
-export const COMMANDS_LINE = "You can send /start, /now, /settings, /status or /stop.";
+export const COMMANDS_LINE = "You can send /start, /now, /epic, /mine, /settings, /status or /stop.";
 export const STOPPED_TEXT = "Paused. Send /start to turn alerts back on.";
 export const LAST_STORE_TEXT = "Keep at least one store on.";
 
@@ -92,11 +100,21 @@ async function findSubscriber(db: Db, address: string): Promise<Subscriber | nul
   return row ?? null;
 }
 
+/** Who this chat belongs to, once they have signed in or marked a game. */
+async function personOf(db: Db, chatId: string): Promise<number | null> {
+  const [login] = await db
+    .select({ personId: logins.personId })
+    .from(logins)
+    .where(and(eq(logins.kind, "telegram"), eq(logins.subject, chatId)));
+  return login?.personId ?? null;
+}
+
 async function startSubscriber(db: Db, address: string, now: Date): Promise<Subscriber> {
+  const personId = await personOf(db, address);
   const [row] = await db
     .insert(subscribers)
-    .values({ kind: "telegram", address, level: "good", stores: DEFAULT_STORES, createdAt: now })
-    .onConflictDoUpdate({ target: subscribers.address, set: { pausedAt: null, goneAt: null } })
+    .values({ kind: "telegram", address, personId, level: "good", stores: DEFAULT_STORES, createdAt: now })
+    .onConflictDoUpdate({ target: subscribers.address, set: { personId, pausedAt: null, goneAt: null } })
     .returning();
   return row;
 }
@@ -134,18 +152,69 @@ async function statusText(db: Db, now: Date): Promise<string> {
   return parts.join(" ");
 }
 
-async function sendNow(deps: BotDeps, chatId: string): Promise<void> {
-  await say(deps.telegram, chatId, freeNow(await liveGames(deps.db, deps.now), deps.now));
+/** What this person can still get, and how many of the games they have. */
+async function without(db: Db, chatId: string, games: Giveaway[]): Promise<{ open: Giveaway[]; owned: number }> {
+  const personId = await personOf(db, chatId);
+  const has = await whoHas(db, personId === null ? [] : [personId], games);
+  const open = games.filter((g) => !has(personId, g));
+  return { open, owned: games.length - open.length };
+}
+
+async function sendNow({ db, telegram, now }: BotDeps, chatId: string): Promise<void> {
+  const { open, owned } = await without(db, chatId, await liveGames(db, now));
+  await say(telegram, chatId, freeNow(open, now, owned));
+}
+
+async function sendEpic({ db, telegram, now }: BotDeps, chatId: string): Promise<void> {
+  const { open, owned } = await without(db, chatId, (await liveGames(db, now)).filter((g) => g.store === "epic"));
+  const { html, button } = epicNow(open, now, owned);
+  const rows = button ? [[button], [{ text: "I already have some of these", callback_data: "mine" }]] : [];
+  await say(telegram, chatId, html, rows.length ? { reply_markup: { inline_keyboard: rows } } : {});
+}
+
+const CHECKLIST = 20;
+
+/** The free games as a list to tick off. */
+async function checklist(db: Db, sub: Subscriber, now: Date) {
+  const personId = await personOf(db, sub.address);
+  const mine = personId === null ? [] : await ownedBy(db, personId);
+  const have = new Set(mine.map((owned) => owned.game));
+  const worth = mine.reduce((sum, owned) => sum + (owned.priceCents ?? 0), 0);
+  const { live, prime } = await getHome(db, now);
+  const free = [...live, ...prime].filter((g) => !sub.stores || sub.stores.includes(g.store)).slice(0, CHECKLIST);
+
+  const count = `You have ${mine.length} game${mine.length === 1 ? "" : "s"} on your list${worth ? `, normally ${price(worth)} together` : ""}.`;
+  const lines = [mine.length ? count : "Your list is empty."];
+  if (free.length) lines.push("Tap the games you have. I leave them out of your alerts and of /epic.");
+  lines.push("", `<a href="${config.appUrl}/mine">Your games on the site</a>`);
+
+  const rows = free.map((g) => [
+    { text: `${have.has(gameKey(g)) ? CHECK : ""}${g.title} (${placeText(g)})`, callback_data: `tick:${g.id}` },
+  ]);
+  if (free.some((g) => g.offers?.length)) rows.push([{ text: "Claim the rest on Epic Games", callback_data: "epic" }]);
+  return { text: lines.join("\n"), reply_markup: { inline_keyboard: rows } };
+}
+
+async function sendChecklist({ db, telegram, now }: BotDeps, sub: Subscriber): Promise<void> {
+  const { text, reply_markup } = await checklist(db, sub, now);
+  await say(telegram, sub.address, text, { reply_markup });
 }
 
 async function onCommand(deps: BotDeps, chatId: string, text: string): Promise<void> {
   const { db, telegram, now } = deps;
-  const command = text.trim().match(/^\/([a-z_]+)(?:@\w+)?(?:\s|$)/i)?.[1]?.toLowerCase();
-  switch (command) {
+  const [, command, payload = ""] = text.trim().match(/^\/([a-z_]+)(?:@\w+)?(?:\s+(\S+)|\s*$)/i) ?? [];
+  switch (command?.toLowerCase()) {
     case "start": {
+      const question = await askWho(db, payload, now);
+      if (question) return say(telegram, chatId, question.text, { reply_markup: question.reply_markup });
       const sub = await startSubscriber(db, chatId, now);
       const games = await liveGames(db, now);
-      const greeting = `Hi. I tell you when a paid game becomes free to keep.\n${countLine(games.length)}`;
+      const greeting = [
+        "Hi. I tell you when a paid game becomes free to keep.",
+        "Tap \u201cI have it\u201d under a game and I will not mention it again. /epic claims the free Epic games in one order.",
+        "",
+        countLine(games.length),
+      ].join("\n");
       return say(telegram, chatId, greeting, { reply_markup: panelMarkup(sub) });
     }
     case "settings": {
@@ -155,6 +224,10 @@ async function onCommand(deps: BotDeps, chatId: string, text: string): Promise<v
     }
     case "now":
       return sendNow(deps, chatId);
+    case "epic":
+      return sendEpic(deps, chatId);
+    case "mine":
+      return sendChecklist(deps, await present(db, chatId, now));
     case "stop": {
       const sub = await findSubscriber(db, chatId);
       if (sub) await updateSubscriber(db, sub.id, { pausedAt: now });
@@ -167,18 +240,62 @@ async function onCommand(deps: BotDeps, chatId: string, text: string): Promise<v
   }
 }
 
-async function onButton(
-  deps: BotDeps,
-  query: { id: string; data?: string; chatId: string; messageId: number | null },
-): Promise<void> {
-  const { db, telegram, now } = deps;
-  const answer = (text?: string) => talk(telegram, "answerCallbackQuery", { callback_query_id: query.id, ...(text ? { text } : {}) });
-  const data = query.data ?? "";
-  const sub = await present(db, query.chatId, now);
+interface Tap {
+  id: string;
+  data: string;
+  chatId: string;
+  messageId: number | null;
+  buttons: Buttons | null;
+  who: { id: string; name: string };
+}
 
-  if (data === "now") {
+/** Whether the person has the game after this tap. Null when the game is no longer known. */
+async function mark(db: Db, tap: Tap, giveawayId: number, have: boolean | "other", now: Date): Promise<boolean | null> {
+  const [g] = await db.select().from(giveaways).where(eq(giveaways.id, giveawayId));
+  if (!g) return null;
+  const known = await personOf(db, tap.chatId);
+  const had = (await whoHas(db, known === null ? [] : [known], [g]))(known, g);
+  const wanted = have === "other" ? !had : have;
+  if (wanted) {
+    const person = await personFor(db, { kind: "telegram", subject: tap.chatId, label: tap.who.name }, now);
+    await linkChats(db, person.id);
+    await addGames(db, person.id, [{ giveaway: g, at: now }]);
+  } else if (known !== null) await dropGames(db, known, [gameKey(g)]);
+  return wanted;
+}
+
+async function onButton(deps: BotDeps, tap: Tap): Promise<void> {
+  const { db, telegram, now } = deps;
+  const { data } = tap;
+  const answer = (text?: string) => talk(telegram, "answerCallbackQuery", { callback_query_id: tap.id, ...(text ? { text } : {}) });
+  const edit = (method: string, body: Record<string, unknown>) =>
+    tap.messageId === null ? undefined : talk(telegram, method, { chat_id: tap.chatId, message_id: tap.messageId, ...body });
+
+  const signedIn = await answerWho(db, data, tap.who, now);
+  if (signedIn) {
+    await edit("editMessageText", { text: signedIn });
+    return answer();
+  }
+
+  const sub = await present(db, tap.chatId, now);
+  if (data === "now" || data === "epic" || data === "mine") {
     await answer();
-    return sendNow(deps, query.chatId);
+    if (data === "now") return sendNow(deps, tap.chatId);
+    return data === "epic" ? sendEpic(deps, tap.chatId) : sendChecklist(deps, sub);
+  }
+
+  const [, act, game] = data.match(/^(have|drop|tick):(\d{1,9})$/) ?? [];
+  if (act) {
+    const have = await mark(db, tap, Number(game), act === "tick" ? "other" : act === "have", now);
+    if (have === null) return answer("This giveaway is too old for me.");
+    if (act === "tick") {
+      const { text, reply_markup } = await checklist(db, sub, now);
+      await edit("editMessageText", { text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup });
+    } else if (tap.buttons) {
+      const rows = tap.buttons.map((row) => row.map((button) => (button.callback_data === data ? haveButton(Number(game), have) : button)));
+      await edit("editMessageReplyMarkup", { reply_markup: { inline_keyboard: rows } });
+    }
+    return answer(have ? "Saved. You will not hear about it again." : "Taken off your list.");
   }
 
   let set: Partial<Subscriber> | null = null;
@@ -200,14 +317,7 @@ async function onButton(
   else if (data === "resume") set = { pausedAt: null };
 
   if (!set) return answer();
-  const updated = await updateSubscriber(db, sub.id, set);
-  if (query.messageId !== null) {
-    await talk(telegram, "editMessageReplyMarkup", {
-      chat_id: query.chatId,
-      message_id: query.messageId,
-      reply_markup: panelMarkup(updated),
-    });
-  }
+  await edit("editMessageReplyMarkup", { reply_markup: panelMarkup(await updateSubscriber(db, sub.id, set)) });
   await answer(data === "pause" ? "Alerts paused." : data === "resume" ? "Alerts are back on." : "Saved.");
 }
 
@@ -226,8 +336,15 @@ export async function handleUpdate(update: unknown, deps: BotDeps): Promise<void
     return;
   }
   if (query) {
-    const chatId = String(query.message?.chat.id ?? query.from.id);
-    return onButton(deps, { id: query.id, data: query.data, chatId, messageId: query.message?.message_id ?? null });
+    const { from, message: under } = query;
+    return onButton(deps, {
+      id: query.id,
+      data: query.data ?? "",
+      chatId: String(under?.chat.id ?? from.id),
+      messageId: under?.message_id ?? null,
+      buttons: under?.reply_markup?.inline_keyboard ?? null,
+      who: { id: String(from.id), name: from.username ? `@${from.username}` : (from.first_name ?? "Telegram") },
+    });
   }
   if (message && message.chat.type === "private" && message.text !== undefined) {
     return onCommand(deps, String(message.chat.id), message.text);

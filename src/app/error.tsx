@@ -24,7 +24,7 @@ export default function ErrorPage({ reset }: { error: Error & { digest?: string 
         </div>
       </div>
     </main>
-    <Footer />
+    <Footer egdata={false} />
     </>
   );
 }

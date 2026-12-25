@@ -3,14 +3,13 @@ import type { ReactNode } from "react";
 import { config } from "../config.ts";
 import { database } from "../db/client.ts";
 import { getHome } from "../db/queries.ts";
-import { STORE_LABEL, placeText, price } from "../format.ts";
-import { Barcode } from "../site/Barcode.tsx";
+import { STORE_LABEL, placeText } from "../format.ts";
+import { AskBar } from "../site/AskBar.tsx";
 import { Footer, Page, TopBar } from "../site/Chrome.tsx";
-import { Claim, TimeLeft } from "../site/Claim.tsx";
 import { Ago, ClockProvider, Moment, Until } from "../site/Clock.tsx";
 import { LastChecked, StaleNotice } from "../site/Freshness.tsx";
 import { PushButton } from "../site/PushButton.tsx";
-import { Shelf } from "../site/Shelf.tsx";
+import { PrimeShelf, Shelf } from "../site/Shelf.tsx";
 import { toItem } from "../site/item.ts";
 
 export const revalidate = 3600;
@@ -78,7 +77,7 @@ export default async function Home() {
         </div>
 
         <div className="grid grid-cols-[minmax(0,1fr)] gap-16 sm:gap-20">
-          {live.length > 0 ? <Shelf items={live} /> : null}
+          {live.length > 0 ? <Shelf items={live} prime={prime} /> : null}
 
           {home.upcoming.length > 0 ? (
             <Section id="coming-up" title="Coming up" note="In your time zone">
@@ -103,41 +102,7 @@ export default async function Home() {
             </Section>
           ) : null}
 
-          {prime.length > 0 ? (
-            <Section id="prime" title="With Amazon Prime" note={`${prime.length} ${prime.length === 1 ? "game" : "games"}`}>
-              <p className="-mt-1 mb-3 text-[15px] text-muted">You need an Amazon Prime membership to claim these.</p>
-              <ul className="border-t border-line">
-                {prime.map((item) => (
-                  <li
-                    key={item.slug}
-                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-line py-3 md:grid-cols-[minmax(0,1fr)_5.5rem_11.5rem_12rem]"
-                  >
-                    <div className="min-w-0">
-                      <h3 className="font-semibold leading-snug [overflow-wrap:anywhere]">
-                        <Link href={`/g/${item.slug}`} className="hover:underline underline-offset-2">
-                          {item.title}
-                        </Link>
-                      </h3>
-                      <p className="text-sm text-muted">{item.via ? `Plays on ${item.via}` : "Amazon Games app"}</p>
-                    </div>
-                    <p className="text-right text-sm text-muted">
-                      {item.priceCents ? (
-                        <>
-                          <span className="sr-only">Normally </span>
-                          <s>{price(item.priceCents)}</s>
-                        </>
-                      ) : null}
-                    </p>
-                    <div className="flex min-w-0 items-center gap-2.5 text-sm">
-                      <Barcode item={item} height={18} digits={false} className="w-12 shrink-0" />
-                      <TimeLeft item={item} when={false} />
-                    </div>
-                    <Claim item={item} quiet className="min-h-10 justify-self-end px-3 text-sm" />
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          ) : null}
+          {prime.length > 0 ? <PrimeShelf items={prime} /> : null}
 
           {hasAlerts ? (
             <Section id="alerts" title="Get alerts">
@@ -205,6 +170,7 @@ export default async function Home() {
       <Footer>
         <LastChecked lastPassAt={lastPassAt} sourcesOk={home.sourcesOk} sourcesTotal={home.sourcesTotal} />
       </Footer>
+      <AskBar />
     </ClockProvider>
   );
 }

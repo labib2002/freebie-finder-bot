@@ -10,11 +10,17 @@ export interface Facts {
   priceCents: number | null;
   rating: Rating | null;
   imageUrl: string | null;
+  /** The developer's own description. */
   blurb: string | null;
+  genres: string[];
+  developer: string | null;
+  /** As Steam writes it: "Sep 13, 2021". */
+  released: string | null;
 }
 export type Lookup = (title: string, known: { appId: number | null; priceCents: number | null }) => Promise<Facts | null>;
 
 const AT_ONCE = 4;
+const GENRES = 4;
 
 /** Asks Steam once per giveaway what players think of it and what it normally costs. */
 export async function rateNew(
@@ -28,7 +34,7 @@ export async function rateNew(
     .select()
     .from(giveaways)
     .where(and(isNull(giveaways.endedAt), isNull(giveaways.ratedAt)))
-    .orderBy(desc(giveaways.official), sql`${giveaways.priceCents} desc nulls last`, desc(giveaways.id))
+    .orderBy(sql`case ${giveaways.tier} when 'big' then 0 when 'good' then 1 else 2 end`, sql`${giveaways.priceCents} desc nulls last`, desc(giveaways.id))
     .limit(limit);
   const raised: Giveaway[] = [];
   let error: string | null = null;
@@ -61,6 +67,9 @@ async function apply(db: Db, g: Giveaway, found: Facts | null, now: Date): Promi
       imageUrl: g.imageUrl ?? facts?.imageUrl ?? null,
       // For a key, the aggregator's text says what it takes to get one.
       blurb: g.store === "other" ? g.blurb : (facts?.blurb ?? g.blurb),
+      genres: facts?.genres.length ? facts.genres.slice(0, GENRES) : g.genres,
+      developer: facts?.developer ?? g.developer,
+      released: facts?.released ?? g.released,
       tier,
       ratedAt: now,
     })

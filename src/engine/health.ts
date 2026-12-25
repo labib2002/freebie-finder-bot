@@ -12,6 +12,7 @@ const FAILED_IN_A_ROW = 3;
 /** These always have something to give away. Nothing for this long means the reader is broken, not the shop. */
 const NEVER_QUIET: Partial<Record<SourceId, number>> = {
   epic: 9 * DAY,
+  egdata: 9 * DAY,
   gamerpower: 2 * DAY,
 };
 
