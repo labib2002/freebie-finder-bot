@@ -58,6 +58,7 @@ const subscriber: Subscriber = {
   id: 7,
   kind: "telegram",
   address: "555",
+  personId: null,
   pushKeys: null,
   level: "good",
   stores: null,

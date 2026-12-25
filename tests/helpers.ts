@@ -9,7 +9,9 @@ export async function testDb() {
   const connection = await embedded();
   await migrate(connection);
   const name = config.databaseSchema;
-  const tables = ["deliveries", "giveaway_keys", "giveaways", "subscribers", "passes", "source_health", "state"];
+  const tables = ["deliveries", "giveaway_keys", "giveaways", "subscribers", "passes", "source_health", "state"].concat(
+    ["people", "logins", "sessions", "claims", "sign_ins"],
+  );
   return {
     db: connection.db,
     reset: async () => {

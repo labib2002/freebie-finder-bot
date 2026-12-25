@@ -104,4 +104,66 @@ create table state (
   updated_at timestamptz not null
 );`,
   },
+  {
+    id: "0002_accounts",
+    sql: `
+alter table giveaways add column offers jsonb;
+alter table giveaways add column genres jsonb;
+alter table giveaways add column developer text;
+alter table giveaways add column released text;
+alter table giveaways add column earlier jsonb;
+-- Steam is asked again about the games on the list now, for their genres.
+update giveaways set rated_at = null where ended_at is null;
+
+create table people (
+  id serial primary key,
+  name text,
+  created_at timestamptz not null,
+  seen_at timestamptz not null
+);
+
+create table logins (
+  kind text not null,
+  subject text not null,
+  person_id integer not null references people (id) on delete cascade,
+  label text,
+  created_at timestamptz not null,
+  primary key (kind, subject)
+);
+create index logins_person on logins (person_id);
+
+create table sessions (
+  id text primary key,
+  person_id integer not null references people (id) on delete cascade,
+  created_at timestamptz not null,
+  expires_at timestamptz not null
+);
+create index sessions_person on sessions (person_id);
+
+create table claims (
+  person_id integer not null references people (id) on delete cascade,
+  game text not null,
+  giveaway_id integer not null references giveaways (id) on delete cascade,
+  claimed_at timestamptz not null,
+  primary key (person_id, game)
+);
+create index claims_game on claims (game);
+
+create table sign_ins (
+  id serial primary key,
+  kind text not null,
+  token text not null unique,
+  browser text not null,
+  number integer not null,
+  address text,
+  alerts text,
+  joins integer references people (id) on delete cascade,
+  status text not null default 'waiting',
+  person_id integer references people (id) on delete cascade,
+  created_at timestamptz not null,
+  expires_at timestamptz not null
+);
+
+alter table subscribers add column person_id integer references people (id) on delete set null;`,
+  },
 ];

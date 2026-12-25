@@ -1,10 +1,9 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { type Giveaway, giveaways } from "../db/schema.ts";
-import { ratingOf } from "./ledger.ts";
 import type { Rating } from "./types.ts";
 import { TIERS } from "./types.ts";
-import { sameGameOnSteam, tierOf } from "./verdict.ts";
+import { ratingOf, sameGameOnSteam, tierOf } from "./verdict.ts";
 
 export interface Facts {
   appId: number;

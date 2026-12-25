@@ -1,7 +1,8 @@
 import { identityKeys, storeLink } from "./identity.ts";
-import type { Finding, Platform, SourceId } from "./types.ts";
+import type { EpicOffer, Finding, Platform, SourceId } from "./types.ts";
 
-export interface Merged extends Omit<Finding, "source" | "ref"> {
+export interface Merged extends Omit<Finding, "source" | "ref" | "offers"> {
+  offers: EpicOffer[] | null;
   keys: string[];
   sources: SourceId[];
   /** The price came from the store, not from an aggregator's estimate. */
@@ -14,7 +15,8 @@ const TRUST: Record<SourceId, number> = {
   gog: 0,
   prime: 0,
   itch: 0,
-  gamerpower: 1,
+  egdata: 1,
+  gamerpower: 2,
 };
 
 /** Groups findings that share any identity key, directly or through a third one. */
@@ -36,6 +38,15 @@ export function groupFindings(findings: Finding[]): Finding[][] {
   return groups.map((group) => group.items);
 }
 
+const EDITIONS: EpicOffer["platform"][] = ["windows", "android", "ios"];
+
+/** One number per edition, from the source that knows best. */
+function editions(ranked: Finding[]): EpicOffer[] | null {
+  const all = ranked.flatMap((finding) => finding.offers ?? []);
+  const found = EDITIONS.flatMap((platform) => all.find((offer) => offer.platform === platform) ?? []);
+  return found.length ? found : null;
+}
+
 export function mergeFindings(findings: Finding[]): Merged[] {
   return groupFindings(findings).map((group) => {
     const ranked = [...group].sort((a, b) => TRUST[a.source] - TRUST[b.source]);
@@ -50,6 +61,7 @@ export function mergeFindings(findings: Finding[]): Merged[] {
       device: best.device,
       platforms: [...new Set(ranked.flatMap((finding) => finding.platforms))] as Platform[],
       url: best.official ? best.url : linked.url,
+      offers: editions(ranked),
       official: best.official,
       startsAt: first("startsAt"),
       endsAt: dated?.endsAt ?? null,

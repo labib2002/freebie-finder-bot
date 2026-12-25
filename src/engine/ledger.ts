@@ -5,7 +5,7 @@ import { DAY, HOUR } from "./clock.ts";
 import { storeLink, titleKey } from "./identity.ts";
 import type { Merged } from "./merge.ts";
 import { TIERS, type SourceId } from "./types.ts";
-import { tierOf } from "./verdict.ts";
+import { ratingOf, tierOf } from "./verdict.ts";
 
 /** A listing that comes back within this time is the same giveaway, not a new one. */
 const REOPEN_WITHIN = 3 * DAY;
@@ -86,6 +86,7 @@ function refreshed(current: Giveaway, item: Merged, now: Date): Partial<NewGivea
     titleKey: item.official ? titleKey(item.title) : current.titleKey,
     platforms: union(current.platforms, item.platforms),
     url: item.official || linkQuality(item.url) > linkQuality(current.url) ? item.url : current.url,
+    offers: item.offers ?? current.offers,
     official,
     sources: union(current.sources, item.sources),
     via: current.via ?? item.via,
@@ -109,9 +110,6 @@ const linkQuality = (url: string) => {
   const link = storeLink(url);
   return link ? (link.ref ? 2 : 1) : 0;
 };
-
-export const ratingOf = (g: Pick<Giveaway, "ratingPercent" | "ratingCount">) =>
-  g.ratingPercent !== null && g.ratingCount !== null ? { percent: g.ratingPercent, count: g.ratingCount } : null;
 
 async function update(db: Db, id: number, patch: Partial<NewGiveaway>, keys: string[]): Promise<Giveaway> {
   const [row] = await db.update(giveaways).set(patch).where(eq(giveaways.id, id)).returning();
@@ -139,6 +137,7 @@ async function open(db: Db, item: Merged, previous: Giveaway | null, now: Date):
       titleKey: key,
       platforms: item.platforms,
       url: item.url,
+      offers: item.offers,
       official: item.official,
       sources: item.sources,
       via: item.via,

@@ -12,7 +12,7 @@ export function Claim({
   className = "",
   quiet = false,
 }: {
-  item: Pick<Item, "title" | "store" | "via" | "url" | "endsAt" | "endsExact">;
+  item: Pick<Item, "title" | "store" | "device" | "via" | "url" | "endsAt" | "endsExact">;
   className?: string;
   quiet?: boolean;
 }) {

@@ -38,6 +38,7 @@ export const SOURCE_IDS = [
   "gog",
   "prime",
   "itch",
+  "egdata",
   "gamerpower",
 ] as const;
 export type SourceId = (typeof SOURCE_IDS)[number];
@@ -48,6 +49,19 @@ export type Tier = (typeof TIERS)[number];
 export interface Rating {
   percent: number;
   count: number;
+}
+
+/** What Epic's checkout needs to put one edition of a game into an order. */
+export interface EpicOffer {
+  namespace: string;
+  id: string;
+  platform: "windows" | "android" | "ios";
+}
+
+/** A finished giveaway of the same game, as ISO days. */
+export interface Span {
+  from: string;
+  to: string;
 }
 
 /** What one source says about one giveaway that can be claimed now. */
@@ -76,6 +90,8 @@ export interface Finding {
   rating: Rating | null;
   /** Where the claim is redeemed when that is not the store itself, e.g. "GOG" for a Prime game or "Steam" for a key. */
   via: string | null;
+  /** Only for Epic, and only when every number in it can be ordered. */
+  offers?: EpicOffer[];
 }
 
 /** Announced by a store but not claimable yet. */

@@ -79,6 +79,9 @@ export function storeLink(url: string): StoreLink | null {
 export const titleIdentity = (store: Store, device: Device, title: string) =>
   `title:${store}:${device}:${titleKey(title)}`;
 
+/** One game in one shop, however often it is given away there. This is what a person has. */
+export const gameKey = (g: { store: Store; device: Device; titleKey: string }) => `${g.store}:${g.device}:${g.titleKey}`;
+
 /** Every name this giveaway can be recognised by. Two findings that share one are the same giveaway. */
 export function identityKeys(finding: Finding): string[] {
   const keys = [`${finding.source}#${finding.ref}`, titleIdentity(finding.store, finding.device, finding.title)];

@@ -13,7 +13,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { config } from "../config.ts";
-import type { Device, Platform, SourceId, Store, Tier } from "../engine/types.ts";
+import type { Device, EpicOffer, Platform, SourceId, Span, Store, Tier } from "../engine/types.ts";
 
 const app = pgSchema(config.databaseSchema);
 const at = (name: string) => timestamp(name, { mode: "date", withTimezone: true });
@@ -30,6 +30,7 @@ export const giveaways = app.table(
     titleKey: text("title_key").notNull(),
     platforms: text("platforms").array().$type<Platform[]>().notNull(),
     url: text("url").notNull(),
+    offers: jsonb("offers").$type<EpicOffer[]>(),
     official: boolean("official").notNull(),
     sources: jsonb("sources").$type<SourceId[]>().notNull(),
     via: text("via"),
@@ -37,6 +38,10 @@ export const giveaways = app.table(
     priceOfficial: boolean("price_official").notNull().default(false),
     imageUrl: text("image_url"),
     blurb: text("blurb"),
+    genres: jsonb("genres").$type<string[]>(),
+    developer: text("developer"),
+    /** The day it came out, as Steam writes it. */
+    released: text("released"),
     startsAt: at("starts_at"),
     endsAt: at("ends_at"),
     endsExact: boolean("ends_exact").notNull().default(false),
@@ -51,6 +56,8 @@ export const giveaways = app.table(
     endedAt: at("ended_at"),
     /** End of the previous giveaway of this game at this store. */
     freeBeforeAt: at("free_before_at"),
+    /** Giveaways from before we were watching. Null until somebody has been asked. */
+    earlier: jsonb("earlier").$type<Span[]>(),
     /** Set once the channel has been told, alone or inside a roundup. */
     announcedAt: at("announced_at"),
   },
@@ -72,14 +79,99 @@ export const giveawayKeys = app.table(
   (t) => [primaryKey({ columns: [t.giveawayId, t.key] }), index("giveaway_keys_key").on(t.key)],
 );
 
-export type SubscriberKind = "telegram" | "push";
+/** Someone who signed in, or who told the bot which games they have. */
+export const people = app.table("people", {
+  id: serial("id").primaryKey(),
+  name: text("name"),
+  createdAt: at("created_at").notNull(),
+  seenAt: at("seen_at").notNull(),
+});
+
+export type LoginKind = "telegram" | "steam" | "email";
+
+/** The ways in. One person can have several. */
+export const logins = app.table(
+  "logins",
+  {
+    kind: text("kind").$type<LoginKind>().notNull(),
+    /** Telegram user id, Steam id or email address. */
+    subject: text("subject").notNull(),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    /** What the person recognises it by. */
+    label: text("label"),
+    createdAt: at("created_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.kind, t.subject] }), index("logins_person").on(t.personId)],
+);
+
+export const sessions = app.table(
+  "sessions",
+  {
+    /** Hash of the cookie. The cookie itself is never stored. */
+    id: text("id").primaryKey(),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    createdAt: at("created_at").notNull(),
+    expiresAt: at("expires_at").notNull(),
+  },
+  (t) => [index("sessions_person").on(t.personId)],
+);
+
+/** Games people say they have. One row per game, however often it is given away. */
+export const claims = app.table(
+  "claims",
+  {
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    /** gameKey() of the giveaway. */
+    game: text("game").notNull(),
+    giveawayId: integer("giveaway_id")
+      .notNull()
+      .references(() => giveaways.id, { onDelete: "cascade" }),
+    claimedAt: at("claimed_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.personId, t.game] }), index("claims_game").on(t.game)],
+);
+
+export type SignInStatus = "waiting" | "approved" | "refused" | "used";
+
+/** A sign-in that waits for a yes in Telegram or a click in an email. */
+export const signIns = app.table("sign_ins", {
+  id: serial("id").primaryKey(),
+  kind: text("kind").$type<Exclude<LoginKind, "steam">>().notNull(),
+  /** Hash of the token in the link that was handed out. */
+  token: text("token").notNull().unique(),
+  /** Hash of the secret that only the asking browser holds. */
+  browser: text("browser").notNull(),
+  /** Shown on the site and picked in the bot, so nobody approves a stranger's request. */
+  number: integer("number").notNull(),
+  /** Email only. */
+  address: text("address"),
+  /** Email only: also turn on alerts at this level. */
+  alerts: text("alerts").$type<AlertLevel>(),
+  /** Someone already signed in who adds another way in. */
+  joins: integer("joins").references(() => people.id, { onDelete: "cascade" }),
+  status: text("status").$type<SignInStatus>().notNull().default("waiting"),
+  /** Set once approved. */
+  personId: integer("person_id").references(() => people.id, { onDelete: "cascade" }),
+  createdAt: at("created_at").notNull(),
+  expiresAt: at("expires_at").notNull(),
+});
+
+export type SubscriberKind = "telegram" | "push" | "email";
 export type AlertLevel = "big" | "good" | "all";
 
 export const subscribers = app.table("subscribers", {
   id: serial("id").primaryKey(),
   kind: text("kind").$type<SubscriberKind>().notNull(),
-  /** Telegram chat id, or the browser's push endpoint. */
+  /** Telegram chat id, the browser's push endpoint, or an email address. */
   address: text("address").notNull().unique(),
+  /** Whose games are left out of the alerts. */
+  personId: integer("person_id").references(() => people.id, { onDelete: "set null" }),
   pushKeys: jsonb("push_keys").$type<{ p256dh: string; auth: string }>(),
   level: text("level").$type<AlertLevel>().notNull().default("good"),
   /** Null means every store. */
@@ -128,6 +220,10 @@ export interface OutgoingMessage {
   html: string;
   photo: string | null;
   button: { text: string; url: string } | null;
+  /** Further links, less important than the button. */
+  more?: { text: string; url: string }[];
+  /** The one game this message is about. */
+  giveawayId?: number;
   /** Deliver without a sound. */
   silent: boolean;
   /** Short plain form for browser notifications. */
@@ -193,6 +289,9 @@ export const state = app.table("state", {
 export type Giveaway = typeof giveaways.$inferSelect;
 export type NewGiveaway = typeof giveaways.$inferInsert;
 export type Subscriber = typeof subscribers.$inferSelect;
+export type Person = typeof people.$inferSelect;
+export type Login = typeof logins.$inferSelect;
+export type SignIn = typeof signIns.$inferSelect;
 export type Delivery = typeof deliveries.$inferSelect;
 export type Pass = typeof passes.$inferSelect;
 export type SourceHealth = typeof sourceHealth.$inferSelect;

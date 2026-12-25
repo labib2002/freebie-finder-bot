@@ -23,6 +23,12 @@ export const config = {
     publicKey: env("VAPID_PUBLIC_KEY"),
     privateKey: env("VAPID_PRIVATE_KEY"),
   },
+  /** Both are needed before the site offers anything by email. */
+  mail: {
+    smtp: env("SMTP_URL"),
+    from: env("MAIL_FROM"),
+  },
+  egdataKey: env("EGDATA_API_KEY"),
 } as const;
 
 export type Config = typeof config;

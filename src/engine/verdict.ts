@@ -1,6 +1,9 @@
 import type { Giveaway, Subscriber } from "../db/schema.ts";
 import type { Rating, Store, Tier } from "./types.ts";
 
+export const ratingOf = (g: Pick<Giveaway, "ratingPercent" | "ratingCount">): Rating | null =>
+  g.ratingPercent !== null && g.ratingCount !== null ? { percent: g.ratingPercent, count: g.ratingCount } : null;
+
 const MAJOR = new Set<Store>(["epic", "steam", "gog", "prime", "ubisoft", "xbox", "playstation", "nintendo"]);
 
 export const isMajor = (store: Store) => MAJOR.has(store);

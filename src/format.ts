@@ -1,4 +1,4 @@
-import type { Platform, SourceId, Store } from "./engine/types.ts";
+import type { Device, EpicOffer, Platform, SourceId, Store } from "./engine/types.ts";
 
 export const STORE_LABEL: Record<Store, string> = {
   epic: "Epic Games",
@@ -33,6 +33,7 @@ export const SOURCE_LABEL: Record<SourceId, string> = {
   gog: "GOG",
   prime: "Amazon Luna",
   itch: "itch.io",
+  egdata: "egdata",
   gamerpower: "GamerPower",
 };
 
@@ -51,10 +52,38 @@ export function placeText({ store, via }: Place): string {
 }
 
 /** What the claim button says. */
-export function claimText({ store, via }: Place): string {
+export function claimText({ store, via, device }: Place & { device: Device }): string {
   if (store === "prime") return "Claim with Prime";
+  if (store === "epic" && device === "mobile") return "Get it in the Epic app";
   if (store !== "other") return `Claim on ${STORE_LABEL[store]}`;
   return via ? `Get a key for ${via}` : "Claim it";
+}
+
+/** Epic's own checkout, with these games already in it. */
+export const epicOrder = (offers: EpicOffer[]) =>
+  `https://store.epicgames.com/purchase?${offers.map(({ namespace, id }) => `offers=1-${namespace}-${id}`).join("&")}`;
+
+/** For an order with several games. An iPhone edition would stop the whole order wherever Epic has no iPhone store. */
+export const orderedEdition = (offers: EpicOffer[] | null) => offers?.find((offer) => offer.platform !== "ios") ?? null;
+
+export interface Link {
+  text: string;
+  url: string;
+}
+
+const EDITION: Record<EpicOffer["platform"], string> = {
+  windows: "Claim on Epic Games",
+  android: "Claim for Android",
+  ios: "Claim for iPhone",
+};
+
+/** Where to claim it, fastest first. */
+export function claimLinks(g: Place & { device: Device; url: string; offers: EpicOffer[] | null }): Link[] {
+  if (!g.offers?.length) return [{ text: claimText(g), url: g.url }];
+  return [
+    ...g.offers.map((offer) => ({ text: EDITION[offer.platform], url: epicOrder([offer]) })),
+    { text: "Store page", url: g.url },
+  ];
 }
 
 /** Their terms ask for a visible link back wherever their listings are shown. */

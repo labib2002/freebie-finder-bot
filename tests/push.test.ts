@@ -95,6 +95,7 @@ const subscriber: Subscriber = {
   id: 3,
   kind: "push",
   address: endpoint,
+  personId: null,
   pushKeys: keys,
   level: "big",
   stores: null,
