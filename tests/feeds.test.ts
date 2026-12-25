@@ -103,6 +103,15 @@ describe("rss", () => {
       game("deathloop", { offers: [PC], genres: ["Action", "RPG & more"] }),
       game("calico", { device: "mobile", platforms: ["android", "ios"], offers: [ANDROID, IPHONE] }),
       game("phone-only", { device: "mobile", platforms: ["android"], url: "https://store.epicgames.com/en-US/mobile" }),
+      game("horn", {
+        device: "mobile",
+        platforms: ["android", "ios"],
+        url: "https://store.epicgames.com/en-US/mobile",
+        pages: [
+          { platform: "android", slug: "horn-android-5df7e3" },
+          { platform: "ios", slug: "horn-ios-30b5a4" },
+        ],
+      }),
     ]);
     const items = (await (await feed()).text()).split("<item>");
     const of = (slug: string) => items.find((i) => i.includes(`freebie-finder:${slug}<`))!;
@@ -112,6 +121,8 @@ describe("rss", () => {
     expect(of("calico")).toContain(`<link>${order(ANDROID)}</link>`);
     expect(of("calico")).toContain(`&quot;${order(IPHONE)}&quot;`);
     expect(of("phone-only")).toContain(`<link>${config.appUrl}/g/phone-only</link>`);
+    expect(of("horn")).toContain("<link>https://store.epicgames.com/en-US/p/horn-android-5df7e3</link>");
+    expect(of("horn")).toContain("&quot;https://store.epicgames.com/en-US/p/horn-ios-30b5a4&quot;");
   });
 
   it("writes only the day when the exact time is not known", async () => {

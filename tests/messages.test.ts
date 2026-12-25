@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { config } from "../src/config.ts";
 import type { Giveaway } from "../src/db/schema.ts";
-import type { EpicOffer, Upcoming } from "../src/engine/types.ts";
+import type { EpicOffer, EpicPage, Upcoming } from "../src/engine/types.ts";
 import { toMarkdown } from "../src/outlets/discord.ts";
 import { announcement, ended, epicNow, freeNow, ownerNotice, roundup } from "../src/outlets/messages.ts";
 import { at } from "./helpers.ts";
@@ -19,6 +19,7 @@ function giveaway(overrides: Partial<Giveaway> = {}): Giveaway {
     platforms: ["windows"],
     url: "https://store.epicgames.com/p/deathloop",
     offers: null,
+    pages: null,
     official: true,
     sources: ["epic"],
     via: null,
@@ -67,6 +68,11 @@ const android: EpicOffer = { namespace: "92e8ff", id: "aaa111", platform: "andro
 const ios: EpicOffer = { namespace: "92e8ff", id: "bbb222", platform: "ios" };
 const order = (...offers: EpicOffer[]) =>
   `https://store.epicgames.com/purchase?${offers.map((o) => `offers=1-${o.namespace}-${o.id}`).join("&")}`;
+const PAGES: EpicPage[] = [
+  { platform: "android", slug: "calico-android-83faf9" },
+  { platform: "ios", slug: "calico-ios-868e00" },
+];
+const epicPage = (slug: string) => `https://store.epicgames.com/en-US/p/${slug}`;
 const calico = (offers: EpicOffer[] | null = [android, ios]) =>
   giveaway({ id: 2, slug: "calico-epic-mobile", title: "Calico", titleKey: "calico", device: "mobile", platforms: ["android", "ios"], url: "https://store.epicgames.com/p/calico", offers });
 
@@ -173,7 +179,17 @@ describe("announcement", () => {
     expect(announcement(giveaway(), now).more).toBeUndefined();
   });
 
-  it("offers each phone edition, and explains itself on our page while their numbers are unknown", () => {
+  it("leads straight to the page of each phone edition when only those are known", () => {
+    const message = announcement({ ...calico(null), pages: PAGES }, now);
+    expect(message.button).toEqual({ text: "Claim for Android", url: epicPage("calico-android-83faf9") });
+    expect(message.more).toEqual([{ text: "Claim for iPhone", url: epicPage("calico-ios-868e00") }]);
+    expect(message.plain.url).toBe(`${config.appUrl}/g/calico-epic-mobile`);
+    const single = announcement({ ...calico(null), pages: PAGES.slice(0, 1) }, now);
+    expect(single.more).toBeUndefined();
+    expect(single.plain.url).toBe(epicPage("calico-android-83faf9"));
+  });
+
+  it("offers each phone edition, and explains itself on our page while nothing about them is known", () => {
     const message = announcement(calico(), now);
     expect(message.button).toEqual({ text: "Claim for Android", url: order(android) });
     expect(message.more?.map((link) => link.text)).toEqual(["Claim for iPhone", "Claim both", "Store page"]);
@@ -331,6 +347,10 @@ describe("other messages", () => {
     const mixed = epicNow([giveaway({ offers: [windows] }), phone], now).html;
     expect(mixed).toContain(`/g/${phone.slug}">Calico</a> on your phone, `);
     expect(mixed).not.toContain("en-US/mobile");
+    const known = epicNow([{ ...phone, pages: PAGES }], now).html;
+    expect(known).toContain(
+      `Calico for <a href="${epicPage("calico-android-83faf9")}">Android</a> and <a href="${epicPage("calico-ios-868e00")}">iPhone</a>, normally $59.99, `,
+    );
     expect(mixed).toContain("found through");
     expect(epicNow([], now, 1).html).toContain("already have everything");
     expect(epicNow([], now).html).toContain("Nothing is free on Epic Games");

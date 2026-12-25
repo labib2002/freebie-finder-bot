@@ -154,8 +154,9 @@ export default function HowPage() {
             <p>Epic refuses an order with a game you already own, so tick what you have first.</p>
             <p>
               {config.egdataKey
-                ? "Phone games work the same way, also from a computer. Afterwards you install them from the Epic Games app on your phone."
-                : "Epic shows its phone games to phones only. On a computer, the game's page here has a code to scan with your phone."}
+                ? "Phone games work the same way, also from a computer."
+                : "Phone games open on Epic's own page, one for Android and one for iPhone. Press Get there, also from a computer."}{" "}
+              Afterwards you install them from the Epic Games app on your phone.
             </p>
           </Section>
 

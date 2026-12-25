@@ -13,7 +13,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { config } from "../config.ts";
-import type { Device, EpicOffer, Platform, SourceId, Span, Store, Tier } from "../engine/types.ts";
+import type { Device, EpicOffer, EpicPage, Platform, SourceId, Span, Store, Tier } from "../engine/types.ts";
 
 const app = pgSchema(config.databaseSchema);
 const at = (name: string) => timestamp(name, { mode: "date", withTimezone: true });
@@ -31,6 +31,8 @@ export const giveaways = app.table(
     platforms: text("platforms").array().$type<Platform[]>().notNull(),
     url: text("url").notNull(),
     offers: jsonb("offers").$type<EpicOffer[]>(),
+    /** For phone games on Epic. Null until somebody has noted where they are. */
+    pages: jsonb("pages").$type<EpicPage[]>(),
     official: boolean("official").notNull(),
     sources: jsonb("sources").$type<SourceId[]>().notNull(),
     via: text("via"),

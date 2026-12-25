@@ -2,7 +2,7 @@ import { connection, migrate } from "../src/db/client.ts";
 import { writeState } from "../src/db/queries.ts";
 import { type NewGiveaway, giveaways, passes, sourceHealth, state } from "../src/db/schema.ts";
 import { titleKey } from "../src/engine/identity.ts";
-import type { Device, EpicOffer, Platform, SourceId, Span, Store, Tier, Upcoming } from "../src/engine/types.ts";
+import type { Device, EpicOffer, EpicPage, Platform, SourceId, Span, Store, Tier, Upcoming } from "../src/engine/types.ts";
 import type { BotIdentity } from "../src/outlets/types.ts";
 
 if (process.env.DATABASE_URL) throw new Error("dev-seed only fills the local database. Unset DATABASE_URL.");
@@ -39,6 +39,7 @@ interface Seed {
   via?: string;
   endedAt?: Date;
   offers?: EpicOffer[];
+  pages?: EpicPage[];
   genres?: string[];
   developer?: string;
   released?: string;
@@ -147,6 +148,23 @@ const seeds: Seed[] = [
     image: null,
     url: "https://store.epicgames.com/en-US/mobile",
     ends: endOfDay(4),
+    exact: false,
+    platforms: ["android", "ios"],
+    sources: ["gamerpower"],
+    pages: [
+      { platform: "android", slug: "pocket-harbour-android-0a1b2c" },
+      { platform: "ios", slug: "pocket-harbour-ios-3d4e5f" },
+    ],
+  },
+  {
+    title: "Paper Lighthouse",
+    store: "epic",
+    device: "mobile",
+    tier: "good",
+    price: 499,
+    image: null,
+    url: "https://store.epicgames.com/en-US/mobile",
+    ends: endOfDay(6),
     exact: false,
     platforms: ["android"],
     sources: ["gamerpower"],
@@ -320,6 +338,7 @@ const rows: NewGiveaway[] = seeds.map((s) => {
     imageUrl: s.image,
     blurb: s.blurb ?? null,
     offers: s.offers ?? null,
+    pages: s.pages ?? null,
     genres: s.genres ?? null,
     developer: s.developer ?? null,
     released: s.released ?? null,

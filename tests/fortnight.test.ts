@@ -136,6 +136,7 @@ it("runs through two weeks of holidays, outages and Telegram hiccups without mis
     resolveLink: async () => null,
     askItch: async () => ({ free: true, priceCents: null, endsAt: null }),
     askPast: async () => new Map(),
+    askPhones: async () => [],
     sleep: async () => {},
   };
   await writeState(store.db, "bot", { username: "b", channelTitle: "c", channelName: "c", ownerChatId: "1" }, START);

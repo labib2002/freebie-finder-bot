@@ -103,11 +103,20 @@ export async function alertSubscribers(db: Db, candidates: Giveaway[], now: Date
   return enqueue(db, letters, now);
 }
 
-/** Keeps public messages true: a new deadline is corrected, an ended giveaway is struck through. */
-export async function correctMessages(db: Db, moved: Giveaway[], closed: Giveaway[], now: Date): Promise<number> {
-  const all = new Map([...moved, ...closed].map((g) => [g.id, g]));
+interface Changes {
+  /** The deadline changed. */
+  moved: Giveaway[];
+  /** The direct links became known. */
+  linked: Giveaway[];
+  closed: Giveaway[];
+}
+
+/** Keeps public messages true: new deadlines and direct links are filled in, an ended giveaway is struck through. */
+export async function correctMessages(db: Db, { moved, linked, closed }: Changes, now: Date): Promise<number> {
+  const all = new Map([...moved, ...linked, ...closed].map((g) => [g.id, g]));
   if (!all.size) return 0;
   const over = new Set(closed.map((g) => g.id));
+  const newLinks = new Set(linked.map((g) => g.id));
   const sent = await editable(db, [...all.keys()]);
   const letters = sent.flatMap((delivery): Letter[] => {
     const g = all.get(delivery.giveawayId!)!;
@@ -119,7 +128,8 @@ export async function correctMessages(db: Db, moved: Giveaway[], closed: Giveawa
       return [{ outlet: delivery.outlet, kind: "ended", dedupeKey: `ended:${delivery.id}:${stamp}`, giveawayId: g.id, message }];
     }
     const message = { ...announcement(g, now), editMessageId: delivery.messageId, editHasPhoto: hasPhoto };
-    return [{ outlet: delivery.outlet, kind: "update", dedupeKey: `update:${delivery.id}:${stamp}`, giveawayId: g.id, message }];
+    const change = newLinks.has(g.id) ? "linked" : "update";
+    return [{ outlet: delivery.outlet, kind: "update", dedupeKey: `${change}:${delivery.id}:${stamp}`, giveawayId: g.id, message }];
   });
   return enqueue(db, letters, now);
 }

@@ -58,6 +58,12 @@ export interface EpicOffer {
   platform: "windows" | "android" | "ios";
 }
 
+/** Epic's own page for one phone edition. Any browser can claim it there. */
+export interface EpicPage {
+  platform: "android" | "ios";
+  slug: string;
+}
+
 /** A finished giveaway of the same game, as ISO days. */
 export interface Span {
   from: string;

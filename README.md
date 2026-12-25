@@ -27,6 +27,8 @@ Steam also supplies the player rating, the tags players give a game, the descrip
 
 Epic's giveaways since 2018 come from the [list that jullebarge keeps](https://github.com/jullebarge/Playnite_EgsFreeGamesChecker). They answer the question "do I already have this one?".
 
+The direct pages of Epic's phone games come from the [list that josephmate keeps](https://github.com/josephmate/EpicFreeGamesList), usually a few hours after a game starts. Messages that went out before get the direct links as soon as they are known. An egdata key makes this immediate.
+
 Left out on purpose: Reddit closed its public feeds in November 2026, SteamDB and IndieGala do not allow automated reading, and IsThereAnyDeal hands out no new API keys until 2027.
 
 ## How a check works
@@ -43,7 +45,7 @@ A giveaway closes at its deadline, when its own shop says it is over, or when th
 
 ## Claiming on Epic in one go
 
-Epic's checkout takes games by number, and several at once: `store.epicgames.com/purchase?offers=1-<namespace>-<offer>&offers=1-...`. So a claim button opens the finished order instead of a shop page, and the front page puts all open Epic games into one order. It is also the only way to claim a phone game from a computer, because Epic shows phone games to phones only.
+Epic's checkout takes games by number, and several at once: `store.epicgames.com/purchase?offers=1-<namespace>-<offer>&offers=1-...`. So a claim button opens the finished order instead of a shop page, and the front page puts all open Epic games into one order. Phone games without a known number open on Epic's own page instead, one per phone, where any browser can claim them.
 
 Epic refuses a whole order when one of its games is already owned. That is why games you ticked are left out, and why an iPhone edition is never ticked for you.
 
@@ -101,4 +103,4 @@ Only the production deployment sends messages. Every other one writes them to it
 
 ## Credits
 
-Listings from small shops come from [GamerPower](https://www.gamerpower.com), and phone games on Epic from [egdata](https://egdata.app). Ratings, tags and descriptions come from the Steam store. Past Epic giveaways come from [jullebarge](https://github.com/jullebarge/Playnite_EgsFreeGamesChecker), under the MIT licence. The typeface is [Archivo](https://github.com/Omnibus-Type/Archivo), under the SIL Open Font License.
+Listings from small shops come from [GamerPower](https://www.gamerpower.com), and phone games on Epic from [egdata](https://egdata.app). Ratings, tags and descriptions come from the Steam store. Past Epic giveaways come from [jullebarge](https://github.com/jullebarge/Playnite_EgsFreeGamesChecker), under the MIT licence, and the pages of phone games from [josephmate](https://github.com/josephmate/EpicFreeGamesList). The typeface is [Archivo](https://github.com/Omnibus-Type/Archivo), under the SIL Open Font License.

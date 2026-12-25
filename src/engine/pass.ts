@@ -1,7 +1,7 @@
 import { eq, lt, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { readState, writeState } from "../db/queries.ts";
-import { type PassReport, type SourceReport, deliveries, passes, sessions, signIns, state } from "../db/schema.ts";
+import { type Giveaway, type PassReport, type SourceReport, deliveries, passes, sessions, signIns, state } from "../db/schema.ts";
 import type { BotIdentity, Send } from "../outlets/types.ts";
 import { alertSubscribers, announceWorthy, correctMessages, sendRoundupIfDue } from "./announce.ts";
 import { DAY, HOUR, MINUTE, after, before } from "./clock.ts";
@@ -12,6 +12,7 @@ import { closeFinished, record } from "./ledger.ts";
 import { mergeFindings } from "./merge.ts";
 import { flush } from "./outbox.ts";
 import { type AskPast, rememberPast } from "./past.ts";
+import { type AskPhones, findPhonePages } from "./phones.ts";
 import { type Lookup, rateNew } from "./rate.ts";
 import type { FetchContext, Finding, Source, SourceId, Upcoming } from "./types.ts";
 
@@ -37,6 +38,7 @@ export interface PassDeps {
   resolveLink: (ctx: FetchContext, url: string) => Promise<string | null>;
   askItch: AskShop;
   askPast: AskPast;
+  askPhones: AskPhones;
   /** Registers the bot with Telegram when needed. */
   setup?: () => Promise<BotIdentity | null>;
   sleep?: (ms: number) => Promise<unknown>;
@@ -87,10 +89,16 @@ export async function runPass(trigger: string, deps: PassDeps): Promise<PassResu
     const rated = await rateNew(db, deps.lookup, startedAt, late);
     if (rated.error) report.notes.push(`ratings: ${rated.error}`);
     if (!late()) await rememberPast(db, deps.askPast, ctx).catch((error) => report.notes.push(`past giveaways: ${message(error)}`));
+    let phoneGames: Giveaway[] = [];
+    try {
+      if (!late()) phoneGames = await findPhonePages(db, deps.askPhones, ctx);
+    } catch (error) {
+      report.notes.push(`phone games: ${message(error)}`);
+    }
 
     report.opened = opened.map((g) => g.title);
     report.ended = closed.map((g) => g.title);
-    report.queued += await correctMessages(db, moved, closed, startedAt);
+    report.queued += await correctMessages(db, { moved, linked: phoneGames, closed }, startedAt);
     report.queued += await alertSubscribers(db, [...opened, ...raised, ...rated.raised], startedAt);
     if (problems.length) report.notes.push(`could not store ${problems.length} listings, first: ${problems[0]}`);
     report.queued += await reportUnusable(db, problems, startedAt);

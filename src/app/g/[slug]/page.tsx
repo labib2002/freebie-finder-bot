@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { config } from "../../../config.ts";
 import { database } from "../../../db/client.ts";
 import { getGiveaway } from "../../../db/queries.ts";
-import { PLATFORM_LABEL, SOURCE_LABEL, onStore, phoneOnly, placeText, price } from "../../../format.ts";
+import { PLATFORM_LABEL, SOURCE_LABEL, onStore, placeText, price } from "../../../format.ts";
 import { Artwork } from "../../../site/Artwork.tsx";
 import { AskBar } from "../../../site/AskBar.tsx";
 import { Footer, Page, TopBar } from "../../../site/Chrome.tsx";
@@ -14,7 +13,6 @@ import { ClockProvider } from "../../../site/Clock.tsx";
 import { isoDay, isoDayText, releasedText } from "../../../site/days.ts";
 import { Label } from "../../../site/Label.tsx";
 import { toItem } from "../../../site/item.ts";
-import { codeFor } from "../../../site/qr.ts";
 import { isSlug } from "../../../site/slug.ts";
 import { Stamp, YoursNote } from "../../../site/Yours.tsx";
 
@@ -114,12 +112,7 @@ export default async function GiveawayPage({ params }: Props) {
           <div className="mx-2 md:mx-0">
             <Label item={item} size="xl" heading="h1" link={false} />
             <YoursNote item={item} className="mt-3" />
-            <ClaimBlock
-              item={item}
-              size="hero"
-              code={phoneOnly(g) ? codeFor(`${config.appUrl}/g/${g.slug}`) : null}
-              className="mt-3"
-            />
+            <ClaimBlock item={item} size="hero" className="mt-3" />
           </div>
           <div className="grid gap-8 md:col-start-1">
             {g.blurb ? <p className="max-w-prose text-[17px] leading-relaxed">{g.blurb}</p> : null}

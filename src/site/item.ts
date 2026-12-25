@@ -1,6 +1,6 @@
 import type { Giveaway } from "../db/schema.ts";
 import { gameKey } from "../engine/identity.ts";
-import type { Device, EpicOffer, Platform, Rating, Store, Tier } from "../engine/types.ts";
+import type { Device, EpicOffer, EpicPage, Platform, Rating, Store, Tier } from "../engine/types.ts";
 import { ratingOf } from "../engine/verdict.ts";
 
 /** The part of a giveaway the browser needs, with times as epoch milliseconds. */
@@ -14,6 +14,7 @@ export interface Item {
   platforms: Platform[];
   url: string;
   offers: EpicOffer[] | null;
+  pages: EpicPage[] | null;
   priceCents: number | null;
   imageUrl: string | null;
   blurb: string | null;
@@ -38,6 +39,7 @@ export function toItem(g: Giveaway, withBlurb = false): Item {
     platforms: g.platforms,
     url: g.url,
     offers: g.offers,
+    pages: g.pages,
     priceCents: g.priceCents && g.priceCents > 0 ? g.priceCents : null,
     imageUrl: g.imageUrl,
     blurb: withBlurb ? g.blurb : null,

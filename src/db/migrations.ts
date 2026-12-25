@@ -166,4 +166,8 @@ create table sign_ins (
 
 alter table subscribers add column person_id integer references people (id) on delete set null;`,
   },
+  {
+    id: "0003_phone_pages",
+    sql: `alter table giveaways add column pages jsonb;`,
+  },
 ];

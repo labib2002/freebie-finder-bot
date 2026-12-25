@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { egdataAnswer, parseEgdata } from "../src/engine/sources/egdata.ts";
 import { parseEpicPast } from "../src/engine/sources/epic-past.ts";
+import { pagesOf, parsePhoneList } from "../src/engine/sources/epic-phones.ts";
 import { epic, epicAnswer, offerOnPage, parseEpic } from "../src/engine/sources/epic.ts";
 import { cleanGiveawayTitle, gamerpower, gamerpowerAnswer, parseGamerpower } from "../src/engine/sources/gamerpower.ts";
 import { gog, gogGiveaway, parseGogGiveaway } from "../src/engine/sources/gog.ts";
@@ -268,6 +269,34 @@ describe("past giveaways", () => {
     expect([...past]).toEqual([
       ["deathloop", [{ from: "2026-12-25", to: "2026-12-26" }, { from: "2025-06-05", to: "2025-06-12" }]],
     ]);
+  });
+});
+
+describe("the pages of phone games", () => {
+  const row = (gameTitle: string, platform: string, mappingSlug: string, freeDate: string) => ({ gameTitle, platform, mappingSlug, freeDate });
+  const list = parsePhoneList([
+    row("Agent A: A puzzle in disguise", "android", "agent-a-android-897342", "2026-10-09"),
+    row("Agent A: A puzzle in disguise", "ios", "agent-a-ios-d7a459", "2026-10-09"),
+    row("Calico", "", "calico", "2026-05-28"),
+    row("Calico", "android", "calico-android-000000", "2026-01-02"),
+    row("CALICO™", "android", "calico-android-83faf9", "2026-12-25"),
+    row("Calico", "ios", "calico-ios-868e00", "2026-12-25"),
+    row("Odd One", "android", "../purchase?offers=1", "2026-12-25"),
+  ]);
+
+  it("finds one page for each phone, the newest one, and never the page for computers", () => {
+    expect(pagesOf(list, "calico", "2026-12-23")).toEqual([
+      { platform: "android", slug: "calico-android-83faf9" },
+      { platform: "ios", slug: "calico-ios-868e00" },
+    ]);
+    expect(pagesOf(list, "horn", "2026-12-23")).toEqual([]);
+    expect(pagesOf(list, "odd-one", "2026-12-23")).toEqual([]);
+  });
+
+  it("accepts a shorter or longer title only for a game that was listed since", () => {
+    expect(pagesOf(list, "agent-a", "2026-10-07").map((page) => page.slug)).toEqual(["agent-a-android-897342", "agent-a-ios-d7a459"]);
+    expect(pagesOf(list, "agent-a", "2026-12-23")).toEqual([]);
+    expect(pagesOf(list, "calico-deluxe", "2026-12-23")).toHaveLength(2);
   });
 });
 

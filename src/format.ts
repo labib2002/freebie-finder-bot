@@ -1,4 +1,4 @@
-import type { Device, EpicOffer, Platform, SourceId, Store } from "./engine/types.ts";
+import type { Device, EpicOffer, EpicPage, Platform, SourceId, Store } from "./engine/types.ts";
 
 export const STORE_LABEL: Record<Store, string> = {
   epic: "Epic Games",
@@ -63,6 +63,8 @@ export function claimText({ store, via, device }: Place & { device: Device }): s
 export const epicOrder = (offers: EpicOffer[]) =>
   `https://store.epicgames.com/purchase?${offers.map(({ namespace, id }) => `offers=1-${namespace}-${id}`).join("&")}`;
 
+const epicPage = ({ slug }: EpicPage) => `https://store.epicgames.com/en-US/p/${slug}`;
+
 /** For an order with several games. An iPhone edition would stop the whole order wherever Epic has no iPhone store. */
 export const orderedEdition = (offers: EpicOffer[] | null) => offers?.find((offer) => offer.platform !== "ios") ?? null;
 
@@ -83,16 +85,26 @@ const EDITION: Record<EpicOffer["platform"], string> = {
   ios: "Claim for iPhone",
 };
 
-type Claimable = Place & { slug: string; device: Device; url: string; offers: EpicOffer[] | null };
+type Claimable = Place & { slug: string; device: Device; url: string; offers: EpicOffer[] | null; pages: EpicPage[] | null };
 
-/** Epic shows its phone games to phones only. Without their number, a computer gets nothing but an advert for the app. */
-export const phoneOnly = (g: Pick<Claimable, "store" | "device" | "offers">) =>
-  g.store === "epic" && g.device === "mobile" && !g.offers?.length;
+/** A phone game whose address on Epic is not known yet. All there is until then is Epic's page about its app. */
+export const linkPending = (g: Pick<Claimable, "store" | "device" | "offers" | "pages">) =>
+  g.store === "epic" && g.device === "mobile" && !g.offers?.length && !g.pages?.length;
+
+/** One direct link for each phone the game is given away for. */
+export function phoneLinks(g: Pick<Claimable, "device" | "offers" | "pages">): { platform: EpicOffer["platform"]; url: string }[] {
+  if (g.device !== "mobile") return [];
+  if (g.offers?.length) return g.offers.map((offer) => ({ platform: offer.platform, url: epicOrder([offer]) }));
+  return (g.pages ?? []).map((page) => ({ platform: page.platform, url: epicPage(page) }));
+}
 
 /** Where to claim it, fastest first. `site` is only needed outside our own pages. */
 export function claimLinks(g: Claimable, site = ""): Link[] {
-  if (phoneOnly(g)) return [{ text: claimText(g), url: `${site}/g/${g.slug}` }];
-  if (!g.offers?.length) return [{ text: claimText(g), url: g.url }];
+  if (linkPending(g)) return [{ text: claimText(g), url: `${site}/g/${g.slug}` }];
+  if (!g.offers?.length) {
+    const phones = phoneLinks(g);
+    return phones.length ? phones.map(({ platform, url }) => ({ text: EDITION[platform], url })) : [{ text: claimText(g), url: g.url }];
+  }
   return [
     ...g.offers.map((offer) => ({ text: EDITION[offer.platform], url: epicOrder([offer]) })),
     ...(g.offers.length > 1 ? [{ text: g.offers.length === 2 ? "Claim both" : "Claim all", url: epicOrder(g.offers) }] : []),

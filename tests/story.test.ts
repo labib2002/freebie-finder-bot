@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { getHome, getStatus, lastPassAt } from "../src/db/queries.ts";
 import { giveaways, passes, sourceHealth } from "../src/db/schema.ts";
+import { config } from "../src/config.ts";
 import { DAY, HOUR } from "../src/engine/clock.ts";
 import type { ShopRecord } from "../src/engine/sources/itch.ts";
 import { foundByGamerPower } from "../src/format.ts";
@@ -93,6 +94,49 @@ describe("the life of a giveaway", () => {
     const [asked] = await store.db.select().from(giveaways);
     expect(asked.earlier).toEqual([]);
     expect(w.mail.arrived).toHaveLength(1);
+  });
+
+  it("posts a phone game at once, and fills in its direct links when they are known", async () => {
+    const w = world("2026-12-24T16:20:00Z");
+    const epicPage = (slug: string) => `https://store.epicgames.com/en-US/p/${slug}`;
+    let asked = 0;
+    w.deps.askPhones = async () => {
+      asked++;
+      if (asked === 1) throw new Error("503");
+      return w.phones;
+    };
+    w.steam.set("Calico", { ...DEATHLOOP, appId: 1112890, priceCents: 1199, rating: { percent: 88, count: 2721 } });
+    const calico = { ref: "3909", title: "Calico", device: "mobile", platforms: ["android", "ios"], priceCents: 1199 } as const;
+    w.gamerpower.findings = [
+      finding({ ...calico, platforms: [...calico.platforms], url: "https://store.epicgames.com/en-US/mobile", endsAt: at("2026-12-31T23:59:00Z") }),
+    ];
+    const first = await w.pass();
+    expect(first.ok).toBe(true);
+    expect(first.report.notes).toEqual(["phone games: 503"]);
+    expect(w.mail.arrived).toHaveLength(1);
+    expect(w.mail.arrived[0].message.button).toEqual({ text: "Claim it on your phone", url: `${config.appUrl}/g/calico-epic` });
+
+    w.phones.push({ titleKey: "horn", platform: "android", slug: "horn-android-5df7e3", listed: "2026-12-11" });
+    await w.pass("2026-12-24T16:35:00Z");
+    expect(asked).toBe(1);
+    await w.pass("2026-12-24T17:35:00Z");
+    expect(asked).toBe(2);
+    expect(w.mail.arrived).toHaveLength(1);
+
+    w.phones.unshift(
+      { titleKey: "calico", platform: "android", slug: "calico-android-83faf9", listed: "2026-12-25" },
+      { titleKey: "calico", platform: "ios", slug: "calico-ios-868e00", listed: "2026-12-25" },
+    );
+    await w.pass("2026-12-25T00:20:00Z");
+    expect(w.mail.arrived).toHaveLength(2);
+    expect(w.mail.arrived[1].message).toMatchObject({
+      editMessageId: "101",
+      button: { text: "Claim for Android", url: epicPage("calico-android-83faf9") },
+      more: [{ text: "Claim for iPhone", url: epicPage("calico-ios-868e00") }],
+    });
+    await w.pass("2026-12-25T01:35:00Z");
+    expect(asked).toBe(3);
+    expect(w.mail.arrived).toHaveLength(2);
   });
 
   it("corrects the message when the deadline moves", async () => {

@@ -6,6 +6,7 @@ import { createTelegram } from "../outlets/telegram.ts";
 import { type PassDeps, type PassResult, runPass } from "./pass.ts";
 import { sources } from "./sources/index.ts";
 import { askEpicPast } from "./sources/epic-past.ts";
+import { askPhoneList } from "./sources/epic-phones.ts";
 import { askItch } from "./sources/itch.ts";
 import { resolveLink } from "./sources/links.ts";
 import { steamFacts, steamTagNames } from "./sources/steam-facts.ts";
@@ -27,6 +28,7 @@ export async function livePass(trigger: string, overrides: Partial<PassDeps> = {
     resolveLink,
     askItch,
     askPast: askEpicPast,
+    askPhones: askPhoneList,
     setup: telegram ? () => ensureBot(db, telegram, now()) : undefined,
     ...overrides,
   });

@@ -1,7 +1,7 @@
 import { config } from "../config.ts";
 import type { Giveaway, OutgoingMessage } from "../db/schema.ts";
 import type { Platform, Store, Upcoming } from "../engine/types.ts";
-import { GAMERPOWER, STORE_LABEL, claimLinks, duration, foundByGamerPower, needsYear, onStore, orderTogether, phoneOnly, price } from "../format.ts";
+import { GAMERPOWER, STORE_LABEL, claimLinks, duration, foundByGamerPower, linkPending, needsYear, onStore, orderTogether, phoneLinks, price } from "../format.ts";
 import { artwork } from "../images.ts";
 
 export const TELEGRAM_LIMIT = 4096;
@@ -138,6 +138,8 @@ export function announcement(g: Giveaway, now: Date): OutgoingMessage {
   }
   if (foundByGamerPower(g)) lines.push(`Found through ${gamerpower}.`);
   const [fastest, ...more] = claimLinks(g, config.appUrl);
+  // A browser notification leads to one place only, and we cannot know which phone the reader has.
+  const place = phoneLinks(g).length > 1 ? `${config.appUrl}/g/${g.slug}` : fastest.url;
   return {
     html: lines.join("\n"),
     photo: g.imageUrl ? artwork(g.imageUrl, 1280) : null,
@@ -145,7 +147,7 @@ export function announcement(g: Giveaway, now: Date): OutgoingMessage {
     ...(more.length ? { more } : {}),
     giveawayId: g.id,
     silent: g.tier !== "big" || isQuietHour(now),
-    plain: { title: `${g.title} is free`, body: plainBody(g, now), url: fastest.url },
+    plain: { title: `${g.title} is free`, body: plainBody(g, now), url: place },
   };
 }
 
@@ -166,13 +168,17 @@ function placeOf(g: Giveaway): string | null {
   return name ? `on ${name}` : g.via ? `as a key for ${escapeHtml(g.via)}` : null;
 }
 
-function plainLine(g: Giveaway, details: (string | null)[]): string {
-  const parts = details.filter((p): p is string => Boolean(p));
-  const head = link(claimLinks(g, config.appUrl)[0].url, g.title);
-  return parts.length ? `${head} ${parts.join(", ")}` : head;
+/** One line about one game. The place comes right after the title. */
+function plainLine(g: Giveaway, place: string | null, details: (string | null)[]): string {
+  const phones = phoneLinks(g).map(({ platform, url }) => link(url, MOBILE_NAME[platform] ?? platform));
+  const title = phones.length ? `${escapeHtml(g.title)} for ${joinWords(phones)}` : link(claimLinks(g, config.appUrl)[0].url, g.title);
+  const head = place ? `${title} ${place}` : title;
+  const rest = details.filter((detail) => detail !== null).join(", ");
+  if (!rest) return head;
+  return `${head}${place || phones.length ? "," : ""} ${rest}`;
 }
 
-const listLine = (g: Giveaway, details: (string | null)[]) => plainLine(g, [placeOf(g), ...details]);
+const listLine = (g: Giveaway, details: (string | null)[]) => plainLine(g, placeOf(g), details);
 
 const endsDetail = (g: Giveaway, now: Date) => (g.endsAt ? `ends ${when(g.endsAt, now, g.endsExact)}` : null);
 const untilDetail = (g: Giveaway, now: Date) =>
@@ -290,7 +296,7 @@ export function epicNow(games: Giveaway[], now: Date, owned = 0): { html: string
     return { html, button: null };
   }
   const order = orderTogether(games);
-  const lines = games.map((g) => plainLine(g, [phoneOnly(g) ? "on your phone" : null, priceDetail(g), endsDetail(g, now)]));
+  const lines = games.map((g) => plainLine(g, linkPending(g) ? "on your phone" : null, [priceDetail(g), endsDetail(g, now)]));
   const tail = [...(order ? ["Epic refuses the whole order if you already have one of them."] : []), ...someFound(games)];
   return {
     html: fit(["<b>Free on Epic Games</b>"], lines, tail.length ? ["", ...tail] : []),
