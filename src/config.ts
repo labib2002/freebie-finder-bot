@@ -28,6 +28,8 @@ export const config = {
     smtp: env("SMTP_URL"),
     from: env("MAIL_FROM"),
   },
+  /** Signs unsubscribe links and hides callers' addresses. */
+  secret: env("AUTH_SECRET"),
   egdataKey: env("EGDATA_API_KEY"),
 } as const;
 
