@@ -38,12 +38,22 @@ function sameKey(subscription: PushSubscription, publicKey: string): boolean {
   return a.length === b.length && a.every((byte, i) => byte === b[i]);
 }
 
+const PATIENCE = 20_000;
+
+/** A browser that cannot reach its push service may never answer at all. */
+function subscribe(registration: ServiceWorkerRegistration, publicKey: string): Promise<PushSubscription> {
+  return Promise.race([
+    registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: applicationKey(publicKey) }),
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("no answer from the push service")), PATIENCE)),
+  ]);
+}
+
 /** A subscription made with an old public key can never receive anything. */
 async function withCurrentKey(registration: ServiceWorkerRegistration, publicKey: string): Promise<PushSubscription> {
   const existing = await registration.pushManager.getSubscription();
   if (existing && sameKey(existing, publicKey)) return existing;
   if (existing) await existing.unsubscribe();
-  const fresh = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: applicationKey(publicKey) });
+  const fresh = await subscribe(registration, publicKey);
   forget();
   if (existing && existing.endpoint !== fresh.endpoint) {
     fetch("/api/push", {
