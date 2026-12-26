@@ -17,7 +17,7 @@ export interface Facts {
   /** As Steam writes it: "Sep 13, 2021". */
   released: string | null;
 }
-export type Lookup = (title: string, known: { appId: number | null; priceCents: number | null }) => Promise<Facts | null>;
+export type Lookup = (title: string, known: { appId: number | null; priceCents: number | null; phone: boolean }) => Promise<Facts | null>;
 
 const AT_ONCE = 4;
 const GENRES = 4;
@@ -40,7 +40,10 @@ export async function rateNew(
   let error: string | null = null;
   for (let i = 0; i < waiting.length && !late(); i += AT_ONCE) {
     const batch = await Promise.allSettled(
-      waiting.slice(i, i + AT_ONCE).map(async (g) => apply(db, g, await lookup(g.title, { appId: g.steamAppId, priceCents: g.priceCents }), now)),
+      waiting.slice(i, i + AT_ONCE).map(async (g) => {
+        const known = { appId: g.steamAppId, priceCents: g.priceCents, phone: g.device === "mobile" };
+        return apply(db, g, await lookup(g.title, known), now);
+      }),
     );
     for (const outcome of batch) if (outcome.status === "fulfilled" && outcome.value) raised.push(outcome.value);
     const failures = batch.filter((outcome) => outcome.status === "rejected");
@@ -52,7 +55,7 @@ export async function rateNew(
 
 /** Returns the giveaway when it turned out better than first judged. */
 async function apply(db: Db, g: Giveaway, found: Facts | null, now: Date): Promise<Giveaway | null> {
-  const facts = found && sameGameOnSteam(g.store, g.priceCents, found.priceCents) ? found : null;
+  const facts = found && sameGameOnSteam(g.store, g.priceCents, found.priceCents, g.device === "mobile") ? found : null;
   const rating = facts?.rating ?? ratingOf(g);
   const keepPrice = g.priceOfficial || g.device !== "pc";
   const priceCents = keepPrice ? g.priceCents : (facts?.priceCents ?? g.priceCents);

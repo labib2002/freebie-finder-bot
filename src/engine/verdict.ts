@@ -43,9 +43,13 @@ export function wants(subscriber: Subscriber, g: Giveaway): boolean {
   return subscriber.level === "good" ? g.tier !== "small" : g.tier === "big";
 }
 
-/** Unrelated games share titles, so the price has to agree. Small stores get no benefit of the doubt. */
-export function sameGameOnSteam(store: Store, claimedCents: number | null, steamCents: number | null): boolean {
-  if (!claimedCents || !steamCents) return isMajor(store);
+/** Phone editions are cheaper: for 23 past giveaways, Steam asked 1.3 to 4.8 times the price that Epic asks on phones. */
+export function priceFits(claimedCents: number, steamCents: number, phone: boolean): boolean {
   const ratio = steamCents / claimedCents;
-  return ratio >= 0.4 && ratio <= 2.5;
+  return phone ? ratio >= 0.8 && ratio <= 6 : ratio >= 0.4 && ratio <= 2.5;
+}
+
+/** Unrelated games share titles, so the price has to agree. Small stores get no benefit of the doubt. */
+export function sameGameOnSteam(store: Store, claimedCents: number | null, steamCents: number | null, phone = false): boolean {
+  return claimedCents && steamCents ? priceFits(claimedCents, steamCents, phone) : isMajor(store);
 }

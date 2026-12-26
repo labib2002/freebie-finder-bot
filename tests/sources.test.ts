@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { egdataAnswer, parseEgdata } from "../src/engine/sources/egdata.ts";
+import type { OrderQuestion } from "../src/engine/orders.ts";
+import { askOrder, egdataAnswer, egdataOffer, orderFor, parseEgdata } from "../src/engine/sources/egdata.ts";
 import { parseEpicPast } from "../src/engine/sources/epic-past.ts";
 import { pagesOf, parsePhoneList } from "../src/engine/sources/epic-phones.ts";
 import { epic, epicAnswer, offerOnPage, parseEpic } from "../src/engine/sources/epic.ts";
@@ -207,6 +208,70 @@ describe("egdata", () => {
     ...more,
   });
   const read = (phones: unknown[], cuts: unknown[]) => parseEgdata(egdataAnswer.parse({ data: phones, meta: {} }), egdataAnswer.parse({ data: cuts }), now);
+
+  it("reads the real answers", () => {
+    const [calico, ...rest] = parseEgdata(egdataAnswer.parse(json("egdata-mobile.json")), egdataAnswer.parse(json("egdata-search.json")), now);
+    expect(calico).toMatchObject({
+      title: "Calico",
+      device: "mobile",
+      platforms: ["android", "ios"],
+      official: true,
+      priceCents: 499,
+      startsAt: new Date("2026-12-24T16:00:00Z"),
+      endsAt: new Date("2026-12-31T16:00:00Z"),
+      url: "https://store.epicgames.com/en-US/p/calico-android-83faf9",
+    });
+    expect(calico.offers?.slice(0, 2)).toEqual([
+      { namespace: "92e8ff0ca9bb421c831dc0f6fc8ef54d", id: "15d53b9f937346e8b7234904b5bc67d1", platform: "android" },
+      { namespace: "92e8ff0ca9bb421c831dc0f6fc8ef54d", id: "4a9e3a44a5f6484787e2a130af94d383", platform: "ios" },
+    ]);
+    expect(rest.map((game) => [game.title, game.official, game.endsAt?.toISOString()])).toEqual([
+      ["DEATHLOOP", false, "2026-12-26T16:00:00.000Z"],
+      ["Courier of the Dead", false, "2027-01-03T23:00:00.000Z"],
+      ["Bunnyhop", false, "2026-12-31T22:00:00.000Z"],
+      ["Wondering Heart", false, "2027-01-09T01:27:00.000Z"],
+      ["Pinlody Midnight Gold", false, "2027-01-09T01:28:00.000Z"],
+    ]);
+  });
+
+  const enchantments: OrderQuestion = {
+    platform: "windows",
+    slug: "the-seven-enchantments-374db8",
+    title: "The Seven Enchantments",
+    freeSince: new Date("2026-12-25T17:02:30Z"),
+  };
+  const number = { namespace: "432a422aed9c40b687d07679771eb7ca", id: "bda730ac634349aca51c1e4f74a26d28" };
+
+  it("knows the order number behind a page, which is what a one-click link needs", async () => {
+    const page = { match: "/v1/offer-by-slug/the-seven-enchantments-374db8", body: JSON.stringify({ data: { ...number }, meta: {} }) };
+    const offer = { match: `/v1/offers/${number.id}?`, body: fixture("egdata-offer.json") };
+    expect(await askOrder(fakeContext([page, offer]), enchantments)).toEqual({ ...number, platform: "windows" });
+    expect(await askOrder(fakeContext([]), enchantments)).toBeNull();
+    await expect(askOrder(fakeContext([{ ...page, status: 401 }]), enchantments)).rejects.toThrow("api.egdata.app answered 401");
+  });
+
+  it("refuses a number that could cost money", () => {
+    const { data } = egdataOffer.parse(json("egdata-offer.json"));
+    const price = (discountPrice: number, updatedAt: string) => ({ ...data, price: { price: { originalPrice: 999, discountPrice }, updatedAt } });
+    const order = { ...number, platform: "windows" };
+    expect(orderFor(data, enchantments)).toEqual(order);
+    expect(orderFor(price(999, "2026-12-25T17:00:00Z"), enchantments)).toEqual(order);
+    expect(orderFor(price(0, "2026-12-25T18:00:00Z"), enchantments)).toEqual(order);
+    expect(orderFor(price(999, "2026-12-25T18:00:00Z"), enchantments)).toBeNull();
+    expect(orderFor(data, { ...enchantments, title: "The Seven Enchantments Deluxe Edition" })).toBeNull();
+    expect(orderFor(data, { ...enchantments, platform: "android" })).toBeNull();
+    expect(orderFor({ ...data, isCodeRedemptionOnly: true }, enchantments)).toBeNull();
+    expect(orderFor({ ...data, namespace: "d5241c76f178492ea1540fce45616757" }, enchantments)).toBeNull();
+  });
+
+  it("tells the phone editions apart", () => {
+    const [android, ios] = egdataAnswer.parse(json("egdata-mobile.json")).data.map((entry) => egdataOffer.parse({ data: entry }).data);
+    const calico = { title: "Calico", freeSince: new Date("2026-12-24T16:00:00Z") };
+    expect(orderFor(android, { ...calico, slug: "calico-android-83faf9", platform: "android" })?.id).toBe("15d53b9f937346e8b7234904b5bc67d1");
+    expect(orderFor(ios, { ...calico, slug: "calico-ios-868e00", platform: "ios" })?.id).toBe("4a9e3a44a5f6484787e2a130af94d383");
+    expect(orderFor(ios, { ...calico, slug: "calico-ios-868e00", platform: "android" })).toBeNull();
+    expect(orderFor(android, { ...calico, slug: "calico-android-83faf9", platform: "windows" })).toBeNull();
+  });
 
   it("makes one phone game out of the Android and the iPhone edition", () => {
     const [calico, ...rest] = read([phone("aaa", { id: "39071" }), phone("bbb", { name: "iOS", id: "x" }, { title: "Calico for iOS" })], []);
@@ -487,6 +552,8 @@ describe("steam facts", () => {
     const answer = steamSearchAnswer.parse(json("steam-search-calico.json"));
     expect(steamFactsFrom(answer, "Calico", { priceCents: 1199 })).toMatchObject({ appId: 1112890 });
     expect(steamFactsFrom(answer, "Calico", { priceCents: 1999 })).toBeNull();
+    expect(steamFactsFrom(answer, "Calico", { priceCents: 499, phone: true })).toMatchObject({ appId: 1112890 });
+    expect(steamFactsFrom(answer, "Calico", { priceCents: 499 })).toBeNull();
     expect(steamFactsFrom(answer, "Calico")).toBeNull();
   });
 

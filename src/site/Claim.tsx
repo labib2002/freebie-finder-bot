@@ -26,7 +26,8 @@ interface Edition extends Link {
 function split(item: Item): { editions: Edition[]; store: Link | null } {
   const links = claimLinks(item);
   const offers = item.offers ?? [];
-  const direct = offers.length ? offers : phoneLinks(item);
+  const phones = phoneLinks(item);
+  const direct = phones.length ? phones : offers;
   if (!direct.length) return { editions: [{ ...links[0], short: links[0].text, together: false }], store: null };
   return {
     editions: (offers.length ? links.slice(0, -1) : links).map((link, i) => ({
@@ -121,11 +122,10 @@ export function Claim({ item, size = "card", className = "" }: { item: Item; siz
 function phoneNote(item: Pick<Item, "store" | "device" | "offers" | "pages">): string | null {
   if (item.store !== "epic" || item.device !== "mobile") return null;
   if (linkPending(item)) return "Phone game. The Epic Games app already has it. The direct link appears here by itself, usually within half an hour.";
-  const editions = item.offers?.map((offer) => offer.platform) ?? [];
-  if (editions.length) {
+  if (item.offers?.length) {
     const parts = ["Phone game. Claim it here, then install it from the Epic Games app."];
-    if (editions.includes("ios")) parts.push("Epic does not give out the iPhone edition in every country.");
-    if (editions.length > 1) parts.push("If it refuses both, claim Android alone.");
+    if (phoneLinks(item).some((phone) => phone.platform === "ios")) parts.push("Epic does not give out the iPhone edition in every country.");
+    if (item.offers.length > 1) parts.push("If it refuses both, claim Android alone.");
     return parts.join(" ");
   }
   return "Phone game. Press Get on Epic's page, here or on your phone. You install it from the Epic Games app.";

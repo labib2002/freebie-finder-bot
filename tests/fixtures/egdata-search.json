@@ -1,0 +1,1481 @@
+{
+ "data": [
+  {
+   "id": "b1f88c2f7d114879838a3e79d1d6f163",
+   "namespace": "7dee3ddeac7d427eb35def472be64d9c",
+   "title": "DEATHLOOP",
+   "offerType": "BASE_GAME",
+   "description": "DEATHLOOP is a next-gen first person shooter from Arkane Lyon, the award-winning studio be",
+   "isCodeRedemptionOnly": false,
+   "prePurchase": null,
+   "productSlug": "deathloop",
+   "urlSlug": "deathloop",
+   "offerMappings": [
+    {
+     "pageSlug": "deathloop",
+     "pageType": "productHome"
+    }
+   ],
+   "seller": {
+    "name": "Bethesda Softworks LLC"
+   },
+   "tags": [
+    {
+     "id": "1216",
+     "name": "Action"
+    },
+    {
+     "id": "21122",
+     "name": "Diverse Characters"
+    },
+    {
+     "id": "21894",
+     "name": "Cloud Saves"
+    },
+    {
+     "id": "21127",
+     "name": "Creative Community"
+    },
+    {
+     "id": "9547",
+     "name": "Windows"
+    },
+    {
+     "id": "21138",
+     "name": "Recommend this Game"
+    },
+    {
+     "id": "1203",
+     "name": "Multiplayer"
+    },
+    {
+     "id": "21139",
+     "name": "Amazing Characters"
+    },
+    {
+     "id": "21140",
+     "name": "Amazing Storytelling"
+    },
+    {
+     "id": "21141",
+     "name": "Extremely Fun"
+    },
+    {
+     "id": "1370",
+     "name": "Single Player"
+    },
+    {
+     "id": "1084",
+     "name": "Stealth"
+    },
+    {
+     "id": "1117",
+     "name": "Adventure"
+    },
+    {
+     "id": "21149",
+     "name": "Quickly Understand the Controls"
+    }
+   ],
+   "keyImages": [
+    {
+     "height": null,
+     "md5": "d062aa01760072626d27af24af05db77",
+     "size": null,
+     "type": "OfferImageTall",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/salesEvent/salesEvent/EGS_DEATHLOOP_ArkaneStudios_S2_1200x1600-d062aa01760072626d27af24af05db77",
+     "width": null
+    },
+    {
+     "height": null,
+     "md5": "bf6d342edbd2411ccf24e326852fca93",
+     "size": null,
+     "type": "OfferImageWide",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/salesEvent/salesEvent/EGS_DEATHLOOP_ArkaneStudios_S1_2560x1440-bf6d342edbd2411ccf24e326852fca93",
+     "width": null
+    },
+    {
+     "height": null,
+     "md5": "d062aa01760072626d27af24af05db77",
+     "size": null,
+     "type": "Thumbnail",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/salesEvent/salesEvent/EGS_DEATHLOOP_ArkaneStudios_S2_1200x1600-d062aa01760072626d27af24af05db77",
+     "width": null
+    }
+   ],
+   "price": {
+    "price": {
+     "originalPrice": 5999,
+     "discountPrice": 0,
+     "discount": 5999,
+     "currencyCode": "USD"
+    },
+    "appliedRules": [
+     {
+      "discountSetting": {
+       "discountPercentage": 0,
+       "discountType": "PERCENTAGE"
+      },
+      "endDate": "2026-12-26T16:00:00.000Z",
+      "id": "e575fc0d9a2843b780941faa67e6c599",
+      "name": "Holiday Game 10 - Holiday Sale 2026",
+      "namespace": "7dee3ddeac7d427eb35def472be64d9c",
+      "promotionSetting": {
+       "discountOffers": [
+        {
+         "offerId": "b1f88c2f7d114879838a3e79d1d6f163"
+        }
+       ],
+       "promotionType": "SIMPLE"
+      },
+      "promotionStatus": "ACTIVE",
+      "regionIds": [
+       "AE",
+       "AFRICA",
+       "ANZ",
+       "AR",
+       "AU",
+       "BG",
+       "BR2",
+       "CA",
+       "CH",
+       "CIS",
+       "CL2",
+       "CN2",
+       "CO2",
+       "CR2",
+       "CZ",
+       "DK",
+       "EAST",
+       "EG",
+       "EURO",
+       "GB",
+       "HK2",
+       "HU",
+       "ID2",
+       "IL",
+       "IN2",
+       "JP",
+       "KR2",
+       "KZ",
+       "LATAM",
+       "MIDEAST",
+       "MX2",
+       "MY2",
+       "NG",
+       "NO",
+       "NZ",
+       "PE2",
+       "PH2",
+       "PL",
+       "QA",
+       "RO",
+       "ROW",
+       "RU",
+       "SA",
+       "SE",
+       "SEA",
+       "SG2",
+       "TH2",
+       "TR",
+       "TW2",
+       "UA",
+       "US",
+       "UY2",
+       "VN2",
+       "ZA2"
+      ],
+      "saleType": "REGULAR",
+      "startDate": "2026-12-25T16:00:00.000Z"
+     }
+    ],
+    "updatedAt": "2026-12-25T23:05:03.755Z"
+   }
+  },
+  {
+   "id": "b9ce058a8b504386912a78c96b3c734c",
+   "namespace": "a148fb3564f043b7819a4fc1fb3df972",
+   "title": "Sea of Stars: Sunset Edition",
+   "offerType": "BASE_GAME",
+   "description": "Sea of Stars is a turn-based RPG telling the story of two Children of the Solstice who wil",
+   "isCodeRedemptionOnly": false,
+   "prePurchase": null,
+   "productSlug": null,
+   "urlSlug": "ae7ec215c5f347e3bb80369f3e4324c3",
+   "offerMappings": [
+    {
+     "pageSlug": "sea-of-stars-sunset-edition-c9cf97",
+     "pageType": "productHome"
+    }
+   ],
+   "seller": {
+    "name": "Sabotage Studio"
+   },
+   "tags": [
+    {
+     "id": "1264",
+     "name": "Co-op"
+    },
+    {
+     "id": "21894",
+     "name": "Cloud Saves"
+    },
+    {
+     "id": "1367",
+     "name": "RPG"
+    },
+    {
+     "id": "19847",
+     "name": "Achievements"
+    },
+    {
+     "id": "1386",
+     "name": "Turn-Based"
+    },
+    {
+     "id": "1370",
+     "name": "Single Player"
+    },
+    {
+     "id": "9547",
+     "name": "Windows"
+    },
+    {
+     "id": "1117",
+     "name": "Adventure"
+    },
+    {
+     "id": "9549",
+     "name": "Controller Support"
+    },
+    {
+     "id": "1183",
+     "name": "Local Multiplayer"
+    }
+   ],
+   "keyImages": [
+    {
+     "height": null,
+     "md5": "1d6b9dfd6c766fd210b409f9d6dea888",
+     "size": null,
+     "type": "OfferImageWide",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/97b217e3fcfc497b8b465e415e100e91/sea-of-stars-sunset-edition-e1dt5.jpg",
+     "width": null
+    },
+    {
+     "height": null,
+     "md5": "d06d652032d5e25fc9908763151b5f8e",
+     "size": null,
+     "type": "OfferImageTall",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/97b217e3fcfc497b8b465e415e100e91/sea-of-stars-sunset-edition-1wgi1.jpg",
+     "width": null
+    },
+    {
+     "height": null,
+     "md5": "d06d652032d5e25fc9908763151b5f8e",
+     "size": null,
+     "type": "Thumbnail",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/97b217e3fcfc497b8b465e415e100e91/sea-of-stars-sunset-edition-1wgi1.jpg",
+     "width": null
+    }
+   ],
+   "price": {
+    "price": {
+     "originalPrice": 3499,
+     "discountPrice": 0,
+     "discount": 3499,
+     "currencyCode": "USD"
+    },
+    "appliedRules": [
+     {
+      "discountSetting": {
+       "discountPercentage": 0,
+       "discountType": "PERCENTAGE"
+      },
+      "endDate": "2026-12-25T16:00:00.000Z",
+      "id": "a7ba38fd1b094893be5f94147aa173f5",
+      "name": "Free Games Promotion",
+      "namespace": "a148fb3564f043b7819a4fc1fb3df972",
+      "promotionSetting": {
+       "discountOffers": [
+        {
+         "offerId": "b9ce058a8b504386912a78c96b3c734c"
+        }
+       ],
+       "promotionType": "SIMPLE"
+      },
+      "promotionStatus": "ACTIVE",
+      "regionIds": [
+       "AE",
+       "AFRICA",
+       "ANZ",
+       "AR",
+       "AU",
+       "BG",
+       "BR2",
+       "CA",
+       "CH",
+       "CIS",
+       "CL2",
+       "CN2",
+       "CO2",
+       "CR2",
+       "CZ",
+       "DK",
+       "EAST",
+       "EG",
+       "EURO",
+       "GB",
+       "HK2",
+       "HU",
+       "ID2",
+       "IL",
+       "IN2",
+       "JP",
+       "KR2",
+       "KZ",
+       "LATAM",
+       "MIDEAST",
+       "MX2",
+       "MY2",
+       "NG",
+       "NO",
+       "NZ",
+       "PE2",
+       "PH2",
+       "PL",
+       "QA",
+       "RO",
+       "ROW",
+       "RU",
+       "SA",
+       "SE",
+       "SEA",
+       "SG2",
+       "TH2",
+       "TR",
+       "TW2",
+       "UA",
+       "US",
+       "UY2",
+       "VN2",
+       "ZA2"
+      ],
+      "saleType": "REGULAR",
+      "startDate": "2026-12-24T16:00:00.000Z"
+     }
+    ],
+    "updatedAt": "2026-12-25T01:08:43.284Z"
+   }
+  },
+  {
+   "id": "4a9e3a44a5f6484787e2a130af94d383",
+   "namespace": "92e8ff0ca9bb421c831dc0f6fc8ef54d",
+   "title": "Calico",
+   "offerType": "BASE_GAME",
+   "description": "Calico is a casual community sim game where you are given an important task: rebuild the t",
+   "isCodeRedemptionOnly": false,
+   "prePurchase": null,
+   "productSlug": null,
+   "urlSlug": "calico-01",
+   "offerMappings": [
+    {
+     "pageSlug": "calico-ios-868e00",
+     "pageType": "offer"
+    }
+   ],
+   "seller": {
+    "name": "White Thorn Digital"
+   },
+   "tags": [
+    {
+     "id": "1296",
+     "name": "Casual"
+    },
+    {
+     "id": "1393",
+     "name": "Simulation"
+    },
+    {
+     "id": "1370",
+     "name": "Single Player"
+    },
+    {
+     "id": "1307",
+     "name": "Open World"
+    },
+    {
+     "id": "39070",
+     "name": "iOS"
+    }
+   ],
+   "keyImages": [
+    {
+     "height": null,
+     "md5": "99c6db258a2d932e9d1b462501f2c9e1",
+     "size": null,
+     "type": "OfferImageWide",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/43285119b51e47008dd3e8cfa0f6b3e7/calico-ke6vv.jpg",
+     "width": null
+    },
+    {
+     "height": null,
+     "md5": "78c3c675ef96e0f7f80e2d9484d3b79b",
+     "size": null,
+     "type": "OfferImageTall",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/43285119b51e47008dd3e8cfa0f6b3e7/calico-1yvrt.jpg",
+     "width": null
+    },
+    {
+     "height": null,
+     "md5": "78c3c675ef96e0f7f80e2d9484d3b79b",
+     "size": null,
+     "type": "Thumbnail",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/43285119b51e47008dd3e8cfa0f6b3e7/calico-1yvrt.jpg",
+     "width": null
+    }
+   ],
+   "price": {
+    "price": {
+     "originalPrice": 499,
+     "discountPrice": 0,
+     "discount": 499,
+     "currencyCode": "USD"
+    },
+    "appliedRules": [
+     {
+      "discountSetting": {
+       "discountPercentage": 0,
+       "discountType": "PERCENTAGE"
+      },
+      "endDate": "2026-12-31T16:00:00.000Z",
+      "id": "aa19de6dede54dd3a209bc4197d455d3",
+      "name": "Free Games Promotion - iOS",
+      "namespace": "92e8ff0ca9bb421c831dc0f6fc8ef54d",
+      "promotionSetting": {
+       "discountOffers": [
+        {
+         "offerId": "4a9e3a44a5f6484787e2a130af94d383"
+        }
+       ],
+       "promotionType": "SIMPLE"
+      },
+      "promotionStatus": "ACTIVE",
+      "regionIds": [
+       "AE",
+       "AFRICA",
+       "ANZ",
+       "AR",
+       "AU",
+       "BG",
+       "BR2",
+       "CA",
+       "CH",
+       "CIS",
+       "CL2",
+       "CN2",
+       "CO2",
+       "CR2",
+       "CZ",
+       "DK",
+       "EAST",
+       "EG",
+       "EURO",
+       "GB",
+       "HK2",
+       "HU",
+       "ID2",
+       "IL",
+       "IN2",
+       "JP",
+       "KR2",
+       "KZ",
+       "LATAM",
+       "MIDEAST",
+       "MX2",
+       "MY2",
+       "NG",
+       "NO",
+       "NZ",
+       "PE2",
+       "PH2",
+       "PL",
+       "QA",
+       "RO",
+       "ROW",
+       "RU",
+       "SA",
+       "SE",
+       "SEA",
+       "SG2",
+       "TH2",
+       "TR",
+       "TW2",
+       "UA",
+       "US",
+       "UY2",
+       "VN2",
+       "ZA2"
+      ],
+      "saleType": "REGULAR",
+      "startDate": "2026-12-24T16:00:00.000Z"
+     }
+    ],
+    "updatedAt": "2026-12-24T17:01:27.709Z"
+   }
+  },
+  {
+   "id": "15d53b9f937346e8b7234904b5bc67d1",
+   "namespace": "92e8ff0ca9bb421c831dc0f6fc8ef54d",
+   "title": "Calico",
+   "offerType": "BASE_GAME",
+   "description": "Calico is a casual community sim game where you are given an important task: rebuild the t",
+   "isCodeRedemptionOnly": false,
+   "prePurchase": null,
+   "productSlug": null,
+   "urlSlug": "calico",
+   "offerMappings": [
+    {
+     "pageSlug": "calico-android-83faf9",
+     "pageType": "offer"
+    }
+   ],
+   "seller": {
+    "name": "White Thorn Digital"
+   },
+   "tags": [
+    {
+     "id": "1296",
+     "name": "Casual"
+    },
+    {
+     "id": "1393",
+     "name": "Simulation"
+    },
+    {
+     "id": "1370",
+     "name": "Single Player"
+    },
+    {
+     "id": "1307",
+     "name": "Open World"
+    },
+    {
+     "id": "39071",
+     "name": "Android"
+    }
+   ],
+   "keyImages": [
+    {
+     "height": null,
+     "md5": "99c6db258a2d932e9d1b462501f2c9e1",
+     "size": null,
+     "type": "OfferImageWide",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/43285119b51e47008dd3e8cfa0f6b3e7/calico-ub8o9.jpg",
+     "width": null
+    },
+    {
+     "height": null,
+     "md5": "78c3c675ef96e0f7f80e2d9484d3b79b",
+     "size": null,
+     "type": "OfferImageTall",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/43285119b51e47008dd3e8cfa0f6b3e7/calico-1vpfs.jpg",
+     "width": null
+    },
+    {
+     "height": null,
+     "md5": "78c3c675ef96e0f7f80e2d9484d3b79b",
+     "size": null,
+     "type": "Thumbnail",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/43285119b51e47008dd3e8cfa0f6b3e7/calico-1vpfs.jpg",
+     "width": null
+    }
+   ],
+   "price": {
+    "price": {
+     "originalPrice": 499,
+     "discountPrice": 0,
+     "discount": 499,
+     "currencyCode": "USD"
+    },
+    "appliedRules": [
+     {
+      "discountSetting": {
+       "discountPercentage": 0,
+       "discountType": "PERCENTAGE"
+      },
+      "endDate": "2026-12-31T16:00:00.000Z",
+      "id": "3351153f746647a099b2ec95e99f0146",
+      "name": "Free Games Promotion - Android",
+      "namespace": "92e8ff0ca9bb421c831dc0f6fc8ef54d",
+      "promotionSetting": {
+       "discountOffers": [
+        {
+         "offerId": "15d53b9f937346e8b7234904b5bc67d1"
+        }
+       ],
+       "promotionType": "SIMPLE"
+      },
+      "promotionStatus": "ACTIVE",
+      "regionIds": [
+       "AE",
+       "AFRICA",
+       "ANZ",
+       "AR",
+       "AU",
+       "BG",
+       "BR2",
+       "CA",
+       "CH",
+       "CIS",
+       "CL2",
+       "CN2",
+       "CO2",
+       "CR2",
+       "CZ",
+       "DK",
+       "EAST",
+       "EG",
+       "EURO",
+       "GB",
+       "HK2",
+       "HU",
+       "ID2",
+       "IL",
+       "IN2",
+       "JP",
+       "KR2",
+       "KZ",
+       "LATAM",
+       "MIDEAST",
+       "MX2",
+       "MY2",
+       "NG",
+       "NO",
+       "NZ",
+       "PE2",
+       "PH2",
+       "PL",
+       "QA",
+       "RO",
+       "ROW",
+       "RU",
+       "SA",
+       "SE",
+       "SEA",
+       "SG2",
+       "TH2",
+       "TR",
+       "TW2",
+       "UA",
+       "US",
+       "UY2",
+       "VN2",
+       "ZA2"
+      ],
+      "saleType": "REGULAR",
+      "startDate": "2026-12-24T16:00:00.000Z"
+     }
+    ],
+    "updatedAt": "2026-12-24T17:00:59.034Z"
+   }
+  },
+  {
+   "id": "6b87b93f3a6f4dcfa8f4143a888948dc",
+   "namespace": "SeaQA",
+   "title": "Chuck Test BaseGame",
+   "offerType": "BASE_GAME",
+   "description": "Chuck Test BaseGame",
+   "isCodeRedemptionOnly": false,
+   "prePurchase": null,
+   "productSlug": null,
+   "urlSlug": "chuck-test-basegame",
+   "offerMappings": [],
+   "seller": {
+    "name": "Epic Dev Test Account"
+   },
+   "tags": [
+    {
+     "id": "9547",
+     "name": "Windows"
+    }
+   ],
+   "keyImages": [],
+   "price": {
+    "price": {
+     "originalPrice": 100,
+     "discountPrice": 0,
+     "discount": 100,
+     "currencyCode": "USD"
+    },
+    "appliedRules": [
+     {
+      "discountSetting": {
+       "discountPercentage": 0,
+       "discountType": "PERCENTAGE"
+      },
+      "endDate": null,
+      "id": "7a424bdc663d4a80839548d1e26f6a3b",
+      "name": "chucktestdiscounttofree",
+      "namespace": "SeaQA",
+      "promotionSetting": {
+       "discountOffers": [
+        {
+         "offerId": "6b87b93f3a6f4dcfa8f4143a888948dc"
+        }
+       ],
+       "promotionType": "SIMPLE"
+      },
+      "promotionStatus": "ACTIVE",
+      "regionIds": [
+       "AE",
+       "AFRICA",
+       "ANZ",
+       "AR",
+       "AU",
+       "BG",
+       "BR2",
+       "CA",
+       "CH",
+       "CIS",
+       "CL2",
+       "CN2",
+       "CO2",
+       "CR2",
+       "CZ",
+       "DK",
+       "EAST",
+       "EURO",
+       "GB",
+       "HK2",
+       "HU",
+       "ID2",
+       "IL",
+       "IN2",
+       "JP",
+       "KR2",
+       "KZ",
+       "LATAM",
+       "MIDEAST",
+       "MX2",
+       "MY2",
+       "NO",
+       "NZ",
+       "PE2",
+       "PH2",
+       "PL",
+       "QA",
+       "RO",
+       "ROW",
+       "RU",
+       "SA",
+       "SE",
+       "SEA",
+       "SG2",
+       "TH2",
+       "TR",
+       "TW2",
+       "UA",
+       "US",
+       "UY2",
+       "VN2",
+       "ZA2",
+       "EG",
+       "NG"
+      ],
+      "saleType": "REGULAR",
+      "startDate": "2021-12-01T07:06:00.000Z"
+     }
+    ],
+    "updatedAt": "2026-12-23T09:04:10.070Z"
+   }
+  },
+  {
+   "id": "3e31f8e773434720b77f71b084910cc3",
+   "namespace": "5d4cc612b7284146b62f94b990845914",
+   "title": "Courier of the Dead",
+   "offerType": "BASE_GAME",
+   "description": "A slow-burn psychological horror experience. As the courier, you deliver messages of the d",
+   "isCodeRedemptionOnly": false,
+   "prePurchase": null,
+   "productSlug": null,
+   "urlSlug": "246720ced31b4ece990d8ffcf6a19057",
+   "offerMappings": [
+    {
+     "pageSlug": "courier-of-the-dead-a4dcd9",
+     "pageType": "productHome"
+    }
+   ],
+   "seller": {
+    "name": "Yela Studios"
+   },
+   "tags": [
+    {
+     "id": "31313",
+     "name": "First Run"
+    },
+    {
+     "id": "1218",
+     "name": "Horror"
+    },
+    {
+     "id": "19847",
+     "name": "Achievements"
+    },
+    {
+     "id": "1370",
+     "name": "Single Player"
+    },
+    {
+     "id": "9547",
+     "name": "Windows"
+    },
+    {
+     "id": "1294",
+     "name": "First Person"
+    },
+    {
+     "id": "1263",
+     "name": "Indie"
+    }
+   ],
+   "keyImages": [
+    {
+     "height": null,
+     "md5": "308c70cf2f40ed5c41a259316ab9a1ac",
+     "size": null,
+     "type": "OfferImageWide",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/d7fd6e5b2a3d47afb250e5ae7028105e/courier-of-the-dead-tjg6d.png",
+     "width": null
+    },
+    {
+     "height": null,
+     "md5": "5cf813d405e104fa046d148ccf06b9ae",
+     "size": null,
+     "type": "OfferImageTall",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/d7fd6e5b2a3d47afb250e5ae7028105e/courier-of-the-dead-19k5w.png",
+     "width": null
+    },
+    {
+     "height": null,
+     "md5": "5cf813d405e104fa046d148ccf06b9ae",
+     "size": null,
+     "type": "Thumbnail",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/d7fd6e5b2a3d47afb250e5ae7028105e/courier-of-the-dead-19k5w.png",
+     "width": null
+    }
+   ],
+   "price": {
+    "price": {
+     "originalPrice": 699,
+     "discountPrice": 0,
+     "discount": 699,
+     "currencyCode": "USD"
+    },
+    "appliedRules": [
+     {
+      "discountSetting": {
+       "discountPercentage": 0,
+       "discountType": "PERCENTAGE"
+      },
+      "endDate": "2027-01-03T23:00:00.000Z",
+      "id": "d7ebb187d61d49749ac55c1472135507",
+      "name": "Christmas Discount",
+      "namespace": "5d4cc612b7284146b62f94b990845914",
+      "promotionSetting": {
+       "discountOffers": [
+        {
+         "offerId": "3e31f8e773434720b77f71b084910cc3"
+        }
+       ],
+       "promotionType": "SIMPLE"
+      },
+      "promotionStatus": "ACTIVE",
+      "regionIds": [
+       "AE",
+       "AFRICA",
+       "ANZ",
+       "AR",
+       "AU",
+       "BG",
+       "BR2",
+       "CA",
+       "CH",
+       "CIS",
+       "CL2",
+       "CN2",
+       "CO2",
+       "CR2",
+       "CZ",
+       "DK",
+       "EAST",
+       "EG",
+       "EURO",
+       "GB",
+       "HK2",
+       "HU",
+       "ID2",
+       "IL",
+       "IN2",
+       "JP",
+       "KR2",
+       "KZ",
+       "LATAM",
+       "MIDEAST",
+       "MX2",
+       "MY2",
+       "NG",
+       "NO",
+       "NZ",
+       "PE2",
+       "PH2",
+       "PL",
+       "QA",
+       "RO",
+       "ROW",
+       "RU",
+       "SA",
+       "SE",
+       "SEA",
+       "SG2",
+       "TH2",
+       "TR",
+       "TW2",
+       "UA",
+       "US",
+       "UY2",
+       "VN2",
+       "ZA2"
+      ],
+      "saleType": "REGULAR",
+      "startDate": "2026-12-15T23:00:00.000Z"
+     }
+    ],
+    "updatedAt": "2026-12-17T06:38:54.416Z"
+   }
+  },
+  {
+   "id": "617a6f6b255847bd8dc510b107d0f950",
+   "namespace": "b42ab854e2054bbc824c5f507d577a6b",
+   "title": "Bunnyhop",
+   "offerType": "BASE_GAME",
+   "description": "Hop through Cloverbell Valley, gather seasonal vegetables, help tiny bunny friends, calm m",
+   "isCodeRedemptionOnly": false,
+   "prePurchase": null,
+   "productSlug": null,
+   "urlSlug": "6611a661d36f4ff18070065f3bf700d5",
+   "offerMappings": [
+    {
+     "pageSlug": "bunnyhop-a179fb",
+     "pageType": "productHome"
+    }
+   ],
+   "seller": {
+    "name": "Oddbrd"
+   },
+   "tags": [
+    {
+     "id": "1296",
+     "name": "Casual"
+    },
+    {
+     "id": "1370",
+     "name": "Single Player"
+    },
+    {
+     "id": "9547",
+     "name": "Windows"
+    },
+    {
+     "id": "1117",
+     "name": "Adventure"
+    },
+    {
+     "id": "9549",
+     "name": "Controller Support"
+    },
+    {
+     "id": "1151",
+     "name": "Platformer"
+    },
+    {
+     "id": "10719",
+     "name": "Mac OS"
+    }
+   ],
+   "keyImages": [
+    {
+     "height": null,
+     "md5": "17723fbda218b8d6f96e2ca9d04d1970",
+     "size": null,
+     "type": "OfferImageWide",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/e28462dbf32e4750b6e0682e49435c2c/bunnyhop-1gna7.jpg",
+     "width": null
+    },
+    {
+     "height": null,
+     "md5": "8ca0d30bf1d17fa9067a94515ec920cb",
+     "size": null,
+     "type": "OfferImageTall",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/e28462dbf32e4750b6e0682e49435c2c/bunnyhop-ls3fy.jpg",
+     "width": null
+    },
+    {
+     "height": null,
+     "md5": "8ca0d30bf1d17fa9067a94515ec920cb",
+     "size": null,
+     "type": "Thumbnail",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/e28462dbf32e4750b6e0682e49435c2c/bunnyhop-ls3fy.jpg",
+     "width": null
+    }
+   ],
+   "price": {
+    "price": {
+     "originalPrice": 499,
+     "discountPrice": 0,
+     "discount": 499,
+     "currencyCode": "USD"
+    },
+    "appliedRules": [
+     {
+      "discountSetting": {
+       "discountPercentage": 0,
+       "discountType": "PERCENTAGE"
+      },
+      "endDate": "2026-12-31T22:00:00.000Z",
+      "id": "fe6e8f09fe294dca919a8877eac81e82",
+      "name": "Bunnyhop Holiday 2026",
+      "namespace": "b42ab854e2054bbc824c5f507d577a6b",
+      "promotionSetting": {
+       "discountOffers": [
+        {
+         "offerId": "617a6f6b255847bd8dc510b107d0f950"
+        }
+       ],
+       "promotionType": "SIMPLE"
+      },
+      "promotionStatus": "ACTIVE",
+      "regionIds": [
+       "AE",
+       "AFRICA",
+       "ANZ",
+       "AR",
+       "AU",
+       "BG",
+       "BR2",
+       "CA",
+       "CH",
+       "CIS",
+       "CL2",
+       "CN2",
+       "CO2",
+       "CR2",
+       "CZ",
+       "DK",
+       "EAST",
+       "EG",
+       "EURO",
+       "GB",
+       "HK2",
+       "HU",
+       "ID2",
+       "IL",
+       "IN2",
+       "JP",
+       "KR2",
+       "KZ",
+       "LATAM",
+       "MIDEAST",
+       "MX2",
+       "MY2",
+       "NG",
+       "NO",
+       "NZ",
+       "PE2",
+       "PH2",
+       "PL",
+       "QA",
+       "RO",
+       "ROW",
+       "RU",
+       "SA",
+       "SE",
+       "SEA",
+       "SG2",
+       "TH2",
+       "TR",
+       "TW2",
+       "UA",
+       "US",
+       "UY2",
+       "VN2",
+       "ZA2"
+      ],
+      "saleType": "REGULAR",
+      "startDate": "2026-12-14T20:05:00.000Z"
+     }
+    ],
+    "updatedAt": "2026-12-16T09:31:11.833Z"
+   }
+  },
+  {
+   "id": "a3f3cc5351c7491c87dd667ff9bd7bce",
+   "namespace": "2d04787e087149e0a3e9812227a7c7bb",
+   "title": "Wondering Heart",
+   "offerType": "BASE_GAME",
+   "description": "Unwind with 21 peaceful picture puzzles across Japan and the world. Place each piece at yo",
+   "isCodeRedemptionOnly": false,
+   "prePurchase": null,
+   "productSlug": null,
+   "urlSlug": "a4942d5b12154037b933cb213fd44819",
+   "offerMappings": [
+    {
+     "pageSlug": "wondering-heart-411758",
+     "pageType": "productHome"
+    }
+   ],
+   "seller": {
+    "name": "Amber Circuit"
+   },
+   "tags": [
+    {
+     "id": "1296",
+     "name": "Casual"
+    },
+    {
+     "id": "31313",
+     "name": "First Run"
+    },
+    {
+     "id": "1298",
+     "name": "Puzzle"
+    },
+    {
+     "id": "19847",
+     "name": "Achievements"
+    },
+    {
+     "id": "1370",
+     "name": "Single Player"
+    },
+    {
+     "id": "9547",
+     "name": "Windows"
+    }
+   ],
+   "keyImages": [
+    {
+     "height": null,
+     "md5": "51a3f768814429e3bab60f144e062d71",
+     "size": null,
+     "type": "OfferImageWide",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/4b4d027289464943a73640029c3a2423/wondering-heart-1lqha.jpg",
+     "width": null
+    },
+    {
+     "height": null,
+     "md5": "f86c579660888004de09126bbed6759f",
+     "size": null,
+     "type": "OfferImageTall",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/4b4d027289464943a73640029c3a2423/wondering-heart-1q1ft.jpg",
+     "width": null
+    },
+    {
+     "height": null,
+     "md5": "f86c579660888004de09126bbed6759f",
+     "size": null,
+     "type": "Thumbnail",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/4b4d027289464943a73640029c3a2423/wondering-heart-1q1ft.jpg",
+     "width": null
+    }
+   ],
+   "price": {
+    "price": {
+     "originalPrice": 499,
+     "discountPrice": 0,
+     "discount": 499,
+     "currencyCode": "USD"
+    },
+    "appliedRules": [
+     {
+      "discountSetting": {
+       "discountPercentage": 0,
+       "discountType": "PERCENTAGE"
+      },
+      "endDate": "2027-01-09T01:27:00.000Z",
+      "id": "0f8a7648a8ee476cad13d53077b1605f",
+      "name": "Wondering Heart - Free for 30 Days",
+      "namespace": "2d04787e087149e0a3e9812227a7c7bb",
+      "promotionSetting": {
+       "discountOffers": [
+        {
+         "offerId": "a3f3cc5351c7491c87dd667ff9bd7bce"
+        }
+       ],
+       "promotionType": "SIMPLE"
+      },
+      "promotionStatus": "ACTIVE",
+      "regionIds": [
+       "AE",
+       "AFRICA",
+       "ANZ",
+       "AR",
+       "AU",
+       "BG",
+       "BR2",
+       "CA",
+       "CH",
+       "CIS",
+       "CL2",
+       "CN2",
+       "CO2",
+       "CR2",
+       "CZ",
+       "DK",
+       "EAST",
+       "EURO",
+       "GB",
+       "HK2",
+       "HU",
+       "ID2",
+       "IL",
+       "IN2",
+       "JP",
+       "KR2",
+       "KZ",
+       "LATAM",
+       "MIDEAST",
+       "MX2",
+       "MY2",
+       "NO",
+       "NZ",
+       "PE2",
+       "PH2",
+       "PL",
+       "QA",
+       "RO",
+       "ROW",
+       "RU",
+       "SA",
+       "SE",
+       "SEA",
+       "SG2",
+       "TH2",
+       "TR",
+       "TW2",
+       "UA",
+       "US",
+       "UY2",
+       "VN2",
+       "ZA2",
+       "EG",
+       "NG"
+      ],
+      "saleType": "REGULAR",
+      "startDate": "2026-12-10T01:27:00.000Z"
+     }
+    ],
+    "updatedAt": "2026-12-15T21:51:11.616Z"
+   }
+  },
+  {
+   "id": "c408ea730c6d4e0e91c3f68f361cd436",
+   "namespace": "13ec355e205a473790296d2ba854cdef",
+   "title": "Pinlody Midnight Gold",
+   "offerType": "BASE_GAME",
+   "description": "Play musical pinball in Midnight Gold with 23 themed tables, reactive playfield lighting, ",
+   "isCodeRedemptionOnly": false,
+   "prePurchase": null,
+   "productSlug": null,
+   "urlSlug": "09eb6354e50b4f87aac4ce722aeead21",
+   "offerMappings": [
+    {
+     "pageSlug": "pinlody-midnight-gold-0befd9",
+     "pageType": "productHome"
+    }
+   ],
+   "seller": {
+    "name": "Amber Circuit"
+   },
+   "tags": [
+    {
+     "id": "1296",
+     "name": "Casual"
+    },
+    {
+     "id": "33639",
+     "name": "Promotional Content"
+    },
+    {
+     "id": "1129",
+     "name": "Music"
+    },
+    {
+     "id": "1370",
+     "name": "Single Player"
+    },
+    {
+     "id": "9547",
+     "name": "Windows"
+    },
+    {
+     "id": "1263",
+     "name": "Indie"
+    }
+   ],
+   "keyImages": [
+    {
+     "height": null,
+     "md5": "63cc02a4e84964d02ad5f6dc3e787a56",
+     "size": null,
+     "type": "OfferImageWide",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/9659ffacb4dd49aa8b8a3c53be68a6fc/pinlody-6441j.jpg",
+     "width": null
+    },
+    {
+     "height": null,
+     "md5": "050b427a64a5d2a31ca8c34676ce084f",
+     "size": null,
+     "type": "OfferImageTall",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/9659ffacb4dd49aa8b8a3c53be68a6fc/pinlody-sy7sw.jpg",
+     "width": null
+    },
+    {
+     "height": null,
+     "md5": "050b427a64a5d2a31ca8c34676ce084f",
+     "size": null,
+     "type": "Thumbnail",
+     "uploadedDate": null,
+     "url": "https://cdn1.epicgames.com/spt-assets/9659ffacb4dd49aa8b8a3c53be68a6fc/pinlody-sy7sw.jpg",
+     "width": null
+    }
+   ],
+   "price": {
+    "price": {
+     "originalPrice": 499,
+     "discountPrice": 0,
+     "discount": 499,
+     "currencyCode": "USD"
+    },
+    "appliedRules": [
+     {
+      "discountSetting": {
+       "discountPercentage": 0,
+       "discountType": "PERCENTAGE"
+      },
+      "endDate": "2027-01-09T01:28:00.000Z",
+      "id": "c08811551ce54f94a497c1b298b67398",
+      "name": "Pinlody Midnight Gold - Free for 30 Days",
+      "namespace": "13ec355e205a473790296d2ba854cdef",
+      "promotionSetting": {
+       "discountOffers": [
+        {
+         "offerId": "c408ea730c6d4e0e91c3f68f361cd436"
+        }
+       ],
+       "promotionType": "SIMPLE"
+      },
+      "promotionStatus": "ACTIVE",
+      "regionIds": [
+       "AE",
+       "AFRICA",
+       "ANZ",
+       "AR",
+       "AU",
+       "BG",
+       "BR2",
+       "CA",
+       "CH",
+       "CIS",
+       "CL2",
+       "CN2",
+       "CO2",
+       "CR2",
+       "CZ",
+       "DK",
+       "EAST",
+       "EURO",
+       "GB",
+       "HK2",
+       "HU",
+       "ID2",
+       "IL",
+       "IN2",
+       "JP",
+       "KR2",
+       "KZ",
+       "LATAM",
+       "MIDEAST",
+       "MX2",
+       "MY2",
+       "NO",
+       "NZ",
+       "PE2",
+       "PH2",
+       "PL",
+       "QA",
+       "RO",
+       "ROW",
+       "RU",
+       "SA",
+       "SE",
+       "SEA",
+       "SG2",
+       "TH2",
+       "TR",
+       "TW2",
+       "UA",
+       "US",
+       "UY2",
+       "VN2",
+       "ZA2",
+       "EG",
+       "NG"
+      ],
+      "saleType": "REGULAR",
+      "startDate": "2026-12-10T01:28:00.000Z"
+     }
+    ],
+    "updatedAt": "2026-12-13T09:49:03.993Z"
+   }
+  }
+ ],
+ "meta": {
+  "country": "US",
+  "region": "US",
+  "locale": "en-US",
+  "result": {
+   "tookMs": 4,
+   "timedOut": false
+  },
+  "pagination": {
+   "limit": 100,
+   "hasMore": false,
+   "nextCursor": null,
+   "total": 9
+  }
+ }
+}

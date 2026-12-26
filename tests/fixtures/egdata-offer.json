@@ -1,0 +1,79 @@
+{
+ "data": {
+  "id": "bda730ac634349aca51c1e4f74a26d28",
+  "namespace": "432a422aed9c40b687d07679771eb7ca",
+  "title": "The Seven Enchantments",
+  "offerType": "BASE_GAME",
+  "description": "A first-person folk horror story about a scammer exorcist priest trapped in a cursed 19th-",
+  "isCodeRedemptionOnly": false,
+  "prePurchase": null,
+  "productSlug": null,
+  "urlSlug": "74c86bfec8bc4891b0201764fe6fee8e",
+  "offerMappings": [
+   {
+    "pageSlug": "the-seven-enchantments-374db8",
+    "pageType": "productHome"
+   }
+  ],
+  "seller": {
+   "name": "Revolt Ent.'s Organization"
+  },
+  "tags": [
+   {
+    "id": "1218",
+    "name": "Horror"
+   },
+   {
+    "id": "1381",
+    "name": "Exploration"
+   },
+   {
+    "id": "21894",
+    "name": "Cloud Saves"
+   },
+   {
+    "id": "19847",
+    "name": "Achievements"
+   },
+   {
+    "id": "1370",
+    "name": "Single Player"
+   },
+   {
+    "id": "9547",
+    "name": "Windows"
+   },
+   {
+    "id": "1263",
+    "name": "Indie"
+   }
+  ],
+  "keyImages": [
+   {
+    "type": "OfferImageWide",
+    "url": "https://cdn1.epicgames.com/spt-assets/c23df622f73f46e1bbb20bd5e9bfe734/the-seven-enchantments-ga3io.png",
+    "md5": "345915fd2eec97f09a017500bcc695a9"
+   },
+   {
+    "type": "OfferImageTall",
+    "url": "https://cdn1.epicgames.com/spt-assets/c23df622f73f46e1bbb20bd5e9bfe734/the-seven-enchantments-12dk5.png",
+    "md5": "42d3aec8ebea2924b0d97d8202d8d797"
+   },
+   {
+    "type": "Thumbnail",
+    "url": "https://cdn1.epicgames.com/spt-assets/c23df622f73f46e1bbb20bd5e9bfe734/the-seven-enchantments-12dk5.png",
+    "md5": "42d3aec8ebea2924b0d97d8202d8d797"
+   }
+  ],
+  "price": {
+   "price": {
+    "originalPrice": 999,
+    "discountPrice": 999,
+    "discount": 0,
+    "currencyCode": "USD"
+   },
+   "appliedRules": [],
+   "updatedAt": "2026-11-02T20:46:57.744Z"
+  }
+ }
+}

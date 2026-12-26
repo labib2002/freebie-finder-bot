@@ -1,0 +1,322 @@
+{
+ "data": [
+  {
+   "id": "15d53b9f937346e8b7234904b5bc67d1",
+   "namespace": "92e8ff0ca9bb421c831dc0f6fc8ef54d",
+   "title": "Calico",
+   "offerType": "BASE_GAME",
+   "description": "Calico is a casual community sim game where you are given an important task: rebuild the t",
+   "isCodeRedemptionOnly": false,
+   "prePurchase": null,
+   "productSlug": null,
+   "urlSlug": "calico",
+   "offerMappings": [
+    {
+     "pageSlug": "calico-android-83faf9",
+     "pageType": "offer"
+    }
+   ],
+   "giveaway": {
+    "_id": "6b2d4fc09b3e7c3a63334d47",
+    "platform": "android",
+    "offerId": "15d53b9f937346e8b7234904b5bc67d1",
+    "startDate": "2026-12-24T16:53:00.000Z",
+    "endDate": "2026-12-31T16:00:00.000Z"
+   },
+   "seller": {
+    "name": "White Thorn Digital"
+   },
+   "tags": [
+    {
+     "id": "1296",
+     "name": "Casual"
+    },
+    {
+     "id": "1393",
+     "name": "Simulation"
+    },
+    {
+     "id": "1370",
+     "name": "Single Player"
+    },
+    {
+     "id": "1307",
+     "name": "Open World"
+    },
+    {
+     "id": "39071",
+     "name": "Android"
+    }
+   ],
+   "keyImages": [
+    {
+     "type": "OfferImageWide",
+     "url": "https://cdn1.epicgames.com/spt-assets/43285119b51e47008dd3e8cfa0f6b3e7/calico-ub8o9.jpg",
+     "md5": "99c6db258a2d932e9d1b462501f2c9e1"
+    },
+    {
+     "type": "OfferImageTall",
+     "url": "https://cdn1.epicgames.com/spt-assets/43285119b51e47008dd3e8cfa0f6b3e7/calico-1vpfs.jpg",
+     "md5": "78c3c675ef96e0f7f80e2d9484d3b79b"
+    },
+    {
+     "type": "Thumbnail",
+     "url": "https://cdn1.epicgames.com/spt-assets/43285119b51e47008dd3e8cfa0f6b3e7/calico-1vpfs.jpg",
+     "md5": "78c3c675ef96e0f7f80e2d9484d3b79b"
+    }
+   ],
+   "price": {
+    "price": {
+     "originalPrice": 499,
+     "discountPrice": 0,
+     "discount": 499,
+     "currencyCode": "USD"
+    },
+    "appliedRules": [
+     {
+      "id": "3351153f746647a099b2ec95e99f0146",
+      "name": "Free Games Promotion - Android",
+      "namespace": "92e8ff0ca9bb421c831dc0f6fc8ef54d",
+      "promotionStatus": "ACTIVE",
+      "startDate": "2026-12-24T16:00:00.000Z",
+      "endDate": "2026-12-31T16:00:00.000Z",
+      "saleType": "REGULAR",
+      "initiatedBy": "SELLER",
+      "regionIds": [
+       "AE",
+       "AFRICA",
+       "ANZ",
+       "AR",
+       "AU",
+       "BG",
+       "BR2",
+       "CA",
+       "CH",
+       "CIS",
+       "CL2",
+       "CN2",
+       "CO2",
+       "CR2",
+       "CZ",
+       "DK",
+       "EAST",
+       "EG",
+       "EURO",
+       "GB",
+       "HK2",
+       "HU",
+       "ID2",
+       "IL",
+       "IN2",
+       "JP",
+       "KR2",
+       "KZ",
+       "LATAM",
+       "MIDEAST",
+       "MX2",
+       "MY2",
+       "NG",
+       "NO",
+       "NZ",
+       "PE2",
+       "PH2",
+       "PL",
+       "QA",
+       "RO",
+       "ROW",
+       "RU",
+       "SA",
+       "SE",
+       "SEA",
+       "SG2",
+       "TH2",
+       "TR",
+       "TW2",
+       "UA",
+       "US",
+       "UY2",
+       "VN2",
+       "ZA2"
+      ],
+      "discountSetting": {
+       "discountType": "PERCENTAGE",
+       "discountValue": null,
+       "discountPercentage": 0
+      },
+      "promotionSetting": {
+       "promotionType": "SIMPLE",
+       "discountOffers": [
+        {
+         "offerId": "15d53b9f937346e8b7234904b5bc67d1"
+        }
+       ]
+      }
+     }
+    ],
+    "updatedAt": "2026-12-24T17:00:59.034Z"
+   }
+  },
+  {
+   "id": "4a9e3a44a5f6484787e2a130af94d383",
+   "namespace": "92e8ff0ca9bb421c831dc0f6fc8ef54d",
+   "title": "Calico",
+   "offerType": "BASE_GAME",
+   "description": "Calico is a casual community sim game where you are given an important task: rebuild the t",
+   "isCodeRedemptionOnly": false,
+   "prePurchase": null,
+   "productSlug": null,
+   "urlSlug": "calico-01",
+   "offerMappings": [
+    {
+     "pageSlug": "calico-ios-868e00",
+     "pageType": "offer"
+    }
+   ],
+   "giveaway": {
+    "_id": "6b2d4fc69b3e7c3a63334d83",
+    "platform": "ios",
+    "offerId": "4a9e3a44a5f6484787e2a130af94d383",
+    "startDate": "2026-12-24T16:50:00.000Z",
+    "endDate": "2026-12-31T16:00:00.000Z"
+   },
+   "seller": {
+    "name": "White Thorn Digital"
+   },
+   "tags": [
+    {
+     "id": "1296",
+     "name": "Casual"
+    },
+    {
+     "id": "1393",
+     "name": "Simulation"
+    },
+    {
+     "id": "1370",
+     "name": "Single Player"
+    },
+    {
+     "id": "1307",
+     "name": "Open World"
+    },
+    {
+     "id": "39070",
+     "name": "iOS"
+    }
+   ],
+   "keyImages": [
+    {
+     "type": "OfferImageWide",
+     "url": "https://cdn1.epicgames.com/spt-assets/43285119b51e47008dd3e8cfa0f6b3e7/calico-ke6vv.jpg",
+     "md5": "99c6db258a2d932e9d1b462501f2c9e1"
+    },
+    {
+     "type": "OfferImageTall",
+     "url": "https://cdn1.epicgames.com/spt-assets/43285119b51e47008dd3e8cfa0f6b3e7/calico-1yvrt.jpg",
+     "md5": "78c3c675ef96e0f7f80e2d9484d3b79b"
+    },
+    {
+     "type": "Thumbnail",
+     "url": "https://cdn1.epicgames.com/spt-assets/43285119b51e47008dd3e8cfa0f6b3e7/calico-1yvrt.jpg",
+     "md5": "78c3c675ef96e0f7f80e2d9484d3b79b"
+    }
+   ],
+   "price": {
+    "price": {
+     "originalPrice": 499,
+     "discountPrice": 0,
+     "discount": 499,
+     "currencyCode": "USD"
+    },
+    "appliedRules": [
+     {
+      "id": "aa19de6dede54dd3a209bc4197d455d3",
+      "name": "Free Games Promotion - iOS",
+      "namespace": "92e8ff0ca9bb421c831dc0f6fc8ef54d",
+      "promotionStatus": "ACTIVE",
+      "startDate": "2026-12-24T16:00:00.000Z",
+      "endDate": "2026-12-31T16:00:00.000Z",
+      "saleType": "REGULAR",
+      "initiatedBy": "SELLER",
+      "regionIds": [
+       "AE",
+       "AFRICA",
+       "ANZ",
+       "AR",
+       "AU",
+       "BG",
+       "BR2",
+       "CA",
+       "CH",
+       "CIS",
+       "CL2",
+       "CN2",
+       "CO2",
+       "CR2",
+       "CZ",
+       "DK",
+       "EAST",
+       "EG",
+       "EURO",
+       "GB",
+       "HK2",
+       "HU",
+       "ID2",
+       "IL",
+       "IN2",
+       "JP",
+       "KR2",
+       "KZ",
+       "LATAM",
+       "MIDEAST",
+       "MX2",
+       "MY2",
+       "NG",
+       "NO",
+       "NZ",
+       "PE2",
+       "PH2",
+       "PL",
+       "QA",
+       "RO",
+       "ROW",
+       "RU",
+       "SA",
+       "SE",
+       "SEA",
+       "SG2",
+       "TH2",
+       "TR",
+       "TW2",
+       "UA",
+       "US",
+       "UY2",
+       "VN2",
+       "ZA2"
+      ],
+      "discountSetting": {
+       "discountType": "PERCENTAGE",
+       "discountValue": null,
+       "discountPercentage": 0
+      },
+      "promotionSetting": {
+       "promotionType": "SIMPLE",
+       "discountOffers": [
+        {
+         "offerId": "4a9e3a44a5f6484787e2a130af94d383"
+        }
+       ]
+      }
+     }
+    ],
+    "updatedAt": "2026-12-24T17:01:27.709Z"
+   }
+  }
+ ],
+ "meta": {
+  "country": "US",
+  "region": "US",
+  "locale": "en-US",
+  "count": 2
+ }
+}

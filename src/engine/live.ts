@@ -4,6 +4,7 @@ import { database } from "../db/client.ts";
 import { createSend } from "../outlets/send.ts";
 import { createTelegram } from "../outlets/telegram.ts";
 import { type PassDeps, type PassResult, runPass } from "./pass.ts";
+import { askOrder } from "./sources/egdata.ts";
 import { sources } from "./sources/index.ts";
 import { askEpicPast } from "./sources/epic-past.ts";
 import { askPhoneList } from "./sources/epic-phones.ts";
@@ -29,6 +30,7 @@ export async function livePass(trigger: string, overrides: Partial<PassDeps> = {
     askItch,
     askPast: askEpicPast,
     askPhones: askPhoneList,
+    askOrder: config.egdataKey ? askOrder : undefined,
     setup: telegram ? () => ensureBot(db, telegram, now()) : undefined,
     ...overrides,
   });

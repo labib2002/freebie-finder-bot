@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { config } from "../../config.ts";
 import { SOURCE_LABEL } from "../../format.ts";
-import { titleKey } from "../identity.ts";
-import type { FetchContext, Finding, Platform, Source } from "../types.ts";
+import { alike, titleKey } from "../identity.ts";
+import type { AskOrder, OrderQuestion } from "../orders.ts";
+import type { EpicOffer, FetchContext, Finding, Platform, Source } from "../types.ts";
 import { together, withoutPhone } from "./editions.ts";
 import { epicOffer, isStandIn } from "./epic.ts";
-import { getJson, unexpectedAnswer } from "./http.ts";
+import { HttpError, getJson, unexpectedAnswer } from "./http.ts";
 
 const API = "https://api.egdata.app/v1";
 const PLACE = "country=US&locale=en-US";
@@ -33,6 +34,7 @@ const offer = z.object({
   price: z
     .object({
       price: z.object({ originalPrice: cents, discountPrice: cents }).nullish(),
+      updatedAt: date,
       appliedRules: z
         .array(z.object({ startDate: date, endDate: date, discountSetting: z.object({ discountPercentage: cents }).nullish() }))
         .nullish(),
@@ -43,12 +45,16 @@ type Offer = z.infer<typeof offer>;
 
 export const egdataAnswer = z.object({ data: z.array(z.unknown()) });
 export type EgdataAnswer = z.infer<typeof egdataAnswer>;
+export const egdataOffer = z.object({ data: offer });
+const egdataPage = z.object({ data: z.object({ id: z.string() }) });
+
+const canBeOrdered = (o: Offer) => !isStandIn(o) && !o.isCodeRedemptionOnly && !o.prePurchase;
 
 function readOffers(answer: EgdataAnswer): Offer[] {
   const read = answer.data.map((entry) => offer.safeParse(entry));
   const offers = read.flatMap((result) => (result.success ? [result.data] : []));
   if (read.length && !offers.length) throw unexpectedAnswer("api.egdata.app", "offers not recognised");
-  return offers.filter((o) => !isStandIn(o) && !o.isCodeRedemptionOnly && !o.prePurchase);
+  return offers.filter(canBeOrdered);
 }
 
 const TAG_PLATFORMS: Record<string, Platform> = {
@@ -66,11 +72,14 @@ const platformsOf = (o: Offer): Platform[] => [
   ...new Set((o.tags ?? []).flatMap((tag) => (tag && (TAG_PLATFORMS[tag.id] ?? TAG_PLATFORMS[tag.name ?? ""])) || [])),
 ];
 
-/** When the full discount that makes it free ends. */
+const phoneOf = (platforms: Platform[]) => platforms.find((p) => p === "android" || p === "ios");
+
+const readDate = (text: string | null | undefined) => (text && !Number.isNaN(Date.parse(text)) ? new Date(text) : null);
+
+/** When the full discount that makes it free starts and ends. egdata's own dates say when it noticed. */
 function spanOf(o: Offer): { start: Date | null; end: Date | null } {
   const free = o.price?.appliedRules?.find((rule) => rule.discountSetting?.discountPercentage === 0);
-  const read = (text: string | null | undefined) => (text && !Number.isNaN(Date.parse(text)) ? new Date(text) : null);
-  return { start: read(o.giveaway?.startDate ?? free?.startDate), end: read(o.giveaway?.endDate ?? free?.endDate) };
+  return { start: readDate(free?.startDate ?? o.giveaway?.startDate), end: readDate(free?.endDate ?? o.giveaway?.endDate) };
 }
 
 function pageOf(o: Offer, phone: boolean): string {
@@ -86,7 +95,7 @@ function toFinding(o: Offer, picked: boolean, now: Date): Finding | null {
   const { start, end } = spanOf(o);
   if (!end || end <= now || (start && start > now)) return null;
   const platforms = platformsOf(o);
-  const phone = platforms.find((p) => p === "android" || p === "ios");
+  const phone = phoneOf(platforms);
   if (picked && !phone) return null;
   const order = epicOffer(o.namespace, o.id, phone ?? "windows");
   const title = withoutPhone(o.title);
@@ -122,15 +131,40 @@ export function parseEgdata(phones: EgdataAnswer, discounted: EgdataAnswer, now:
   ]);
 }
 
+/** The order number of an offer, if it is this edition of this game and nothing says that it costs money. */
+export function orderFor(o: Offer, { platform, title, freeSince }: OrderQuestion): EpicOffer | null {
+  const [wanted, sold] = [titleKey(title), titleKey(withoutPhone(o.title))];
+  const platforms = platformsOf(o);
+  // A phone edition has a page of its own. A page for computers can belong to another edition of the game.
+  const same = platform === "windows" ? wanted === sold && !phoneOf(platforms) : alike(wanted, sold) && platforms.includes(platform);
+  if (!same || !canBeOrdered(o)) return null;
+  const asOf = readDate(o.price?.updatedAt);
+  const costs = (o.price?.price?.discountPrice ?? 0) > 0 && asOf !== null && asOf > freeSince;
+  return costs ? null : epicOffer(o.namespace, o.id, platform);
+}
+
+/** Never follows a redirect, so the key goes nowhere else. */
+const access = (): RequestInit => ({ headers: { "x-api-key": config.egdataKey ?? "" }, redirect: "error" });
+
+export const askOrder: AskOrder = async (ctx, question) => {
+  try {
+    const page = await getJson(ctx, `${API}/offer-by-slug/${encodeURIComponent(question.slug)}`, egdataPage, access());
+    const answer = await getJson(ctx, `${API}/offers/${encodeURIComponent(page.data.id)}?${PLACE}`, egdataOffer, access());
+    return orderFor(answer.data, question);
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 404) return null;
+    throw error;
+  }
+};
+
 export const egdata: Source = {
   id: "egdata",
   label: SOURCE_LABEL.egdata,
   official: false,
   async collect(ctx: FetchContext) {
-    const init: RequestInit = { headers: { "x-api-key": config.egdataKey ?? "" }, redirect: "error" };
     const [phones, discounted] = await Promise.all([
-      getJson(ctx, PHONES, egdataAnswer, init),
-      getJson(ctx, DISCOUNTED, egdataAnswer, init),
+      getJson(ctx, PHONES, egdataAnswer, access()),
+      getJson(ctx, DISCOUNTED, egdataAnswer, access()),
     ]);
     return { findings: parseEgdata(phones, discounted, ctx.now), upcoming: [] };
   },

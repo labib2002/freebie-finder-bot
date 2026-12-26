@@ -195,6 +195,9 @@ describe("announcement", () => {
     expect(message.more?.map((link) => link.text)).toEqual(["Claim for iPhone", "Claim both", "Store page"]);
     expect(message.more?.[1].url).toBe(order(android, ios));
     expect(announcement(calico([android]), now).more?.map((link) => link.text)).toEqual(["Store page"]);
+    const half = announcement({ ...calico([ios]), pages: PAGES }, now);
+    expect(half.button).toEqual({ text: "Claim for Android", url: epicPage("calico-android-83faf9") });
+    expect(half.more).toEqual([{ text: "Claim for iPhone", url: order(ios) }, expect.objectContaining({ text: "Store page" })]);
     const unknown = announcement(calico(null), now);
     expect(unknown.button).toEqual({ text: "Claim it on your phone", url: `${config.appUrl}/g/calico-epic-mobile` });
     expect(unknown.more).toBeUndefined();

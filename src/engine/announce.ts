@@ -107,10 +107,14 @@ export async function alertSubscribers(db: Db, candidates: Giveaway[], now: Date
 interface Changes {
   /** The deadline changed. */
   moved: Giveaway[];
-  /** The direct link for a phone became known. */
+  /** A faster way to claim it became known. */
   linked: Giveaway[];
   closed: Giveaway[];
 }
+
+/** "android+ios" while there are only pages, "order:android+ios" with the order numbers. */
+const waysToClaim = (g: Giveaway) =>
+  g.offers?.length ? `order:${g.offers.map((o) => o.platform).join("+")}` : phoneLinks(g).map((phone) => phone.platform).join("+");
 
 /** Keeps public messages true: a new deadline is filled in, an ended giveaway is struck through. Direct links reach personal ones too. */
 export async function correctMessages(db: Db, { moved, linked, closed }: Changes, now: Date): Promise<number> {
@@ -129,8 +133,7 @@ export async function correctMessages(db: Db, { moved, linked, closed }: Changes
       return [{ outlet: delivery.outlet, kind: "ended", dedupeKey: `ended:${delivery.id}:${stamp}`, giveawayId: g.id, message }];
     }
     const message = { ...announcement(g, now), editMessageId: delivery.messageId, editHasPhoto: hasPhoto };
-    const phones = phoneLinks(g).map((phone) => phone.platform).join("+");
-    const dedupeKey = newLinks.has(g.id) ? `linked:${delivery.id}:${phones}` : `update:${delivery.id}:${stamp}`;
+    const dedupeKey = newLinks.has(g.id) ? `linked:${delivery.id}:${waysToClaim(g)}` : `update:${delivery.id}:${stamp}`;
     return [{ outlet: delivery.outlet, kind: "update", dedupeKey, giveawayId: g.id, message }];
   });
   return enqueue(db, letters, now);

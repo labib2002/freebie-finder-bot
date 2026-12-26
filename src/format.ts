@@ -92,24 +92,32 @@ type Claimable = Place & { slug: string; device: Device; url: string; offers: Ep
 export const linkPending = (g: Pick<Claimable, "store" | "device" | "offers" | "pages">) =>
   g.store === "epic" && g.device === "mobile" && !g.offers?.length && !g.pages?.length;
 
-/** One direct link for each phone the game is given away for. */
-export function phoneLinks(g: Pick<Claimable, "device" | "offers" | "pages">): { platform: EpicOffer["platform"]; url: string }[] {
+const PHONES = ["android", "ios"] as const;
+
+/** One direct link for each phone the game is given away for: into Epic's checkout, or to Epic's page while the order number is unknown. */
+export function phoneLinks(g: Pick<Claimable, "device" | "offers" | "pages">): { platform: EpicPage["platform"]; url: string }[] {
   if (g.device !== "mobile") return [];
-  if (g.offers?.length) return g.offers.map((offer) => ({ platform: offer.platform, url: epicOrder([offer]) }));
-  return (g.pages ?? []).map((page) => ({ platform: page.platform, url: epicPage(page) }));
+  return PHONES.flatMap((platform) => {
+    const offer = g.offers?.find((o) => o.platform === platform);
+    const page = g.pages?.find((p) => p.platform === platform);
+    return offer ? [{ platform, url: epicOrder([offer]) }] : page ? [{ platform, url: epicPage(page) }] : [];
+  });
 }
+
+/** Grows whenever a page becomes known, and again when its order number does. */
+export const reach = (g: Pick<Claimable, "device" | "offers" | "pages">) => phoneLinks(g).length + (g.offers?.length ?? 0);
 
 /** Where to claim it, fastest first. `site` is only needed outside our own pages. */
 export function claimLinks(g: Claimable, site = ""): Link[] {
   if (linkPending(g)) return [{ text: claimText(g), url: `${site}/g/${g.slug}` }];
-  if (!g.offers?.length) {
-    const phones = phoneLinks(g);
-    return phones.length ? phones.map(({ platform, url }) => ({ text: EDITION[platform], url })) : [{ text: claimText(g), url: g.url }];
-  }
+  const offers = g.offers ?? [];
+  const phones = phoneLinks(g);
+  const editions = phones.length ? phones : offers.map((offer) => ({ platform: offer.platform, url: epicOrder([offer]) }));
+  if (!editions.length) return [{ text: claimText(g), url: g.url }];
   return [
-    ...g.offers.map((offer) => ({ text: EDITION[offer.platform], url: epicOrder([offer]) })),
-    ...(g.offers.length > 1 ? [{ text: g.offers.length === 2 ? "Claim both" : "Claim all", url: epicOrder(g.offers) }] : []),
-    { text: "Store page", url: g.url },
+    ...editions.map(({ platform, url }) => ({ text: EDITION[platform], url })),
+    ...(offers.length > 1 ? [{ text: offers.length === 2 ? "Claim both" : "Claim all", url: epicOrder(offers) }] : []),
+    ...(offers.length ? [{ text: "Store page", url: g.url }] : []),
   ];
 }
 

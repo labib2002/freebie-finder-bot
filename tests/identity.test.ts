@@ -131,4 +131,11 @@ describe("verdict", () => {
     expect(sameGameOnSteam("gog", 1999, 1999)).toBe(true);
     expect(sameGameOnSteam("gog", 1999, 199)).toBe(false);
   });
+
+  it("knows that a phone edition costs less than the game does on Steam", () => {
+    expect(sameGameOnSteam("epic", 499, 2398, true)).toBe(true);
+    expect(sameGameOnSteam("epic", 1199, 1199, true)).toBe(true);
+    expect(sameGameOnSteam("epic", 499, 299, true)).toBe(false);
+    expect(sameGameOnSteam("epic", 499, 2398)).toBe(false);
+  });
 });

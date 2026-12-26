@@ -2,6 +2,7 @@ import { z } from "zod";
 import { titleKey } from "../identity.ts";
 import type { Facts } from "../rate.ts";
 import type { FetchContext } from "../types.ts";
+import { priceFits } from "../verdict.ts";
 import { getJson, stripTags } from "./http.ts";
 import { parseSearchRows, steamAppDetails, steamSearchAnswer, type SteamRow, type SteamSearchAnswer } from "./steam.ts";
 
@@ -34,25 +35,23 @@ const searchUrl = (title: string) =>
 export interface Known {
   appId?: number | null;
   priceCents?: number | null;
+  /** The price is that of the phone edition. */
+  phone?: boolean;
 }
 
 /**
  * Several games can share one name, and a shop may leave out the name of the series ("The Dark Eye: Memoria").
  * Then only the price can tell which is meant, and without a match none is.
  */
-export function matchSteamRow(rows: SteamRow[], title: string, { appId, priceCents }: Known = {}): SteamRow | null {
+export function matchSteamRow(rows: SteamRow[], title: string, { appId, priceCents, phone }: Known = {}): SteamRow | null {
   const known = appId ? rows.find((row) => row.appId === appId) : undefined;
   if (known) return known;
   const key = titleKey(title);
   const sameName = rows.filter((row) => titleKey(row.title) === key);
   if (sameName.length === 1) return sameName[0];
-  const samePrice = rows.filter(
-    (row) =>
-      titleKey(row.title.split(":").at(-1)!) === key &&
-      priceCents &&
-      row.originalCents &&
-      Math.abs(row.originalCents - priceCents) <= priceCents / 10,
-  );
+  const fits = ({ originalCents }: SteamRow) =>
+    priceCents && originalCents && (phone ? priceFits(priceCents, originalCents, true) : Math.abs(originalCents - priceCents) <= priceCents / 10);
+  const samePrice = (phone ? sameName : rows.filter((row) => titleKey(row.title.split(":").at(-1)!) === key)).filter(fits);
   return samePrice.length === 1 ? samePrice[0] : null;
 }
 

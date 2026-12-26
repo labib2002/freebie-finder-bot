@@ -1,7 +1,7 @@
 import { eq, inArray, isNull, like, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { type Giveaway, type NewGiveaway, deliveries, giveawayKeys, giveaways } from "../db/schema.ts";
-import { phoneLinks } from "../format.ts";
+import { reach } from "../format.ts";
 import { DAY, HOUR } from "./clock.ts";
 import { storeLink, titleKey } from "./identity.ts";
 import { type Merged, onePerEdition } from "./merge.ts";
@@ -17,7 +17,7 @@ export interface Recorded {
   raised: Giveaway[];
   /** The deadline changed. */
   moved: Giveaway[];
-  /** The direct link for a phone became known. */
+  /** A faster way to claim it became known. */
   linked: Giveaway[];
   /** Listings that could not be stored. They never hold up the others. */
   problems: string[];
@@ -72,7 +72,7 @@ const endedByStore = (g: Giveaway, now: Date) => g.official && g.endsExact && g.
 function note(result: Recorded, previous: Giveaway, next: Giveaway) {
   if (TIERS.indexOf(next.tier) < TIERS.indexOf(previous.tier)) result.raised.push(next);
   if (Math.abs(time(next.endsAt) - time(previous.endsAt)) >= HOUR || previous.endedAt) result.moved.push(next);
-  if (phoneLinks(next).length > phoneLinks(previous).length) result.linked.push(next);
+  if (reach(next) > reach(previous)) result.linked.push(next);
 }
 
 async function findByKeys(db: Db, keys: string[]): Promise<Giveaway[]> {

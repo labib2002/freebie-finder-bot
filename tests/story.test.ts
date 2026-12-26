@@ -185,6 +185,81 @@ describe("the life of a giveaway", () => {
     expect((await store.db.select().from(giveaways)).map((g) => Boolean(g.endedAt))).toEqual([true]);
   });
 
+  it("turns the pages into one order when the order numbers follow, and corrects each message once", async () => {
+    const w = world("2026-12-24T16:07:00Z");
+    const [ann] = await store.db.insert(subscribers).values({ kind: "telegram", address: "1", level: "all" }).returning();
+    const android = { platform: "android", slug: "calico-android-83faf9" } as const;
+    const ios = { platform: "ios", slug: "calico-ios-868e00" } as const;
+    const checkout = (...ids: string[]) => `https://store.epicgames.com/purchase?${ids.map((id) => `offers=1-ns-${id}`).join("&")}`;
+    const asked: string[] = [];
+    const known = new Set<string>();
+    w.deps.askOrder = async (_ctx, { slug, platform, title }) => {
+      asked.push(slug);
+      return known.has(slug) && title === "Calico" ? { namespace: "ns", id: platform, platform } : null;
+    };
+    w.steam.set("Calico", { ...DEATHLOOP, appId: 1112890, priceCents: 1199, rating: { percent: 88, count: 2721 } });
+    w.lootscraper.findings = [calicoAtEpic(android, ios)];
+    await w.pass();
+    expect(w.mail.arrived.map((letter) => letter.outlet).sort()).toEqual(["channel", `sub:${ann.id}`]);
+    expect(w.mail.arrived[0].message.button?.url).toBe("https://store.epicgames.com/en-US/p/calico-android-83faf9");
+    expect(asked).toEqual([android.slug, ios.slug]);
+
+    known.add(android.slug);
+    await w.pass("2026-12-24T16:22:00Z");
+    expect(w.mail.arrived).toHaveLength(4);
+    expect(w.mail.to("channel")[1].message).toMatchObject({
+      editMessageId: expect.any(String),
+      button: { text: "Claim for Android", url: checkout("android") },
+      more: [{ text: "Claim for iPhone", url: "https://store.epicgames.com/en-US/p/calico-ios-868e00" }, { text: "Store page" }],
+    });
+
+    known.add(ios.slug);
+    w.deps.askOrder = async (_ctx, { slug, platform }) => {
+      if (slug === android.slug) throw new Error("asked again");
+      return { namespace: "ns", id: platform, platform };
+    };
+    await w.pass("2026-12-24T16:37:00Z");
+    await w.pass("2026-12-24T16:52:00Z");
+    expect(w.mail.arrived).toHaveLength(6);
+    for (const outlet of ["channel", `sub:${ann.id}`]) {
+      expect(w.mail.to(outlet)[2].message).toMatchObject({
+        button: { text: "Claim for Android", url: checkout("android") },
+        more: [{ text: "Claim for iPhone", url: checkout("ios") }, { text: "Claim both", url: checkout("android", "ios") }, { text: "Store page" }],
+      });
+    }
+  });
+
+  it("opens Epic's checkout from the first message on, also for a giveaway that only GamerPower lists", async () => {
+    const w = world("2026-12-25T17:10:00Z");
+    const url = "https://store.epicgames.com/p/the-seven-enchantments-374db8";
+    let down = true;
+    w.deps.askOrder = async (_ctx, { platform }) => {
+      if (down) throw new Error("api.egdata.app answered 503");
+      return { namespace: "432a", id: "bda7", platform };
+    };
+    w.deps.lookup = async () => ({ ...DEATHLOOP, priceCents: 999, rating: { percent: 90, count: 600 } });
+    w.gamerpower.findings = [finding({ title: "The Seven Enchantments", url, priceCents: 999, endsAt: at("2026-12-29T23:59:00Z") })];
+    const first = await w.pass();
+    expect(first.ok).toBe(true);
+    expect(first.report.notes).toEqual(["order numbers: api.egdata.app answered 503"]);
+    expect(w.mail.arrived[0].message.button).toEqual({ text: "Claim on Epic Games", url });
+
+    down = false;
+    await w.pass("2026-12-25T17:25:00Z");
+    await w.pass("2026-12-25T17:40:00Z");
+    expect(w.mail.arrived).toHaveLength(2);
+    expect(w.mail.arrived[1].message).toMatchObject({
+      editMessageId: "101",
+      button: { text: "Claim on Epic Games", url: "https://store.epicgames.com/purchase?offers=1-432a-bda7" },
+      more: [{ text: "Store page", url }],
+    });
+
+    w.gamerpower.findings.push(finding({ title: "Bunnyhop", url: "https://store.epicgames.com/p/bunnyhop-a179fb", priceCents: 499 }));
+    await w.pass("2026-12-25T17:50:00Z");
+    expect(w.mail.arrived[2].message.button?.url).toMatch(/purchase/);
+    expect(w.mail.arrived).toHaveLength(3);
+  });
+
   it("counts a phone game once when GamerPower knew it first under a shorter title", async () => {
     const w = world("2026-10-22T15:10:00Z");
     const home = { title: "Home", device: "mobile", platforms: ["android"], url: "https://store.epicgames.com/en-US/mobile" } as const;
