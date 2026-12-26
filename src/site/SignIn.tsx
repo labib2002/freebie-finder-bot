@@ -225,6 +225,10 @@ export function KeepList({ mail, say }: { mail: boolean; say: Say }) {
           It lives in this browser only. Sign in to keep it on all your devices, and to leave these games out of your alerts.
         </p>
         <p className="mt-2 text-[17px] font-semibold">No password needed.</p>
+        <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted">
+          We then store this list, {mail ? "your email address or " : ""}the name and number that Telegram or Steam gives us, and when you were last
+          here. You can delete it all on this page.
+        </p>
       </div>
       <div className="flex flex-wrap gap-3">
         <TelegramButton text="Sign in with Telegram" say={say} />

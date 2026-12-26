@@ -3,6 +3,7 @@ import { Archivo } from "next/font/google";
 import type { ReactNode } from "react";
 import { config } from "../config.ts";
 import { SITE_NAME } from "../site/Chrome.tsx";
+import { LogoShapes } from "../site/StoreLogo.tsx";
 import "./globals.css";
 
 const archivo = Archivo({
@@ -44,7 +45,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: MARK_PHONES }} />
       </head>
-      <body className="font-sans antialiased">{children}</body>
+      <body className="font-sans antialiased">
+        <LogoShapes />
+        {children}
+      </body>
     </html>
   );
 }

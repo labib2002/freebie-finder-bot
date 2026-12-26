@@ -3,13 +3,13 @@ import type { ReactNode } from "react";
 import { config } from "../config.ts";
 import { database } from "../db/client.ts";
 import { getHome } from "../db/queries.ts";
-import { STORE_LABEL, placeText } from "../format.ts";
 import { AskBar } from "../site/AskBar.tsx";
 import { Footer, Page, TopBar } from "../site/Chrome.tsx";
 import { Ago, ClockProvider, Moment, Until } from "../site/Clock.tsx";
 import { LastChecked, StaleNotice } from "../site/Freshness.tsx";
 import { PushButton } from "../site/PushButton.tsx";
 import { PrimeShelf, Shelf } from "../site/Shelf.tsx";
+import { StoreLogo } from "../site/StoreLogo.tsx";
 import { toItem } from "../site/item.ts";
 
 export const revalidate = 3600;
@@ -83,19 +83,22 @@ export default async function Home() {
             <Section id="coming-up" title="Coming up" note="In your time zone">
               <ul className="grid gap-x-6 sm:grid-cols-2">
                 {home.upcoming.map((u) => (
-                  <li key={`${u.source}-${u.title}-${u.startsAt.getTime()}`} className="flex items-baseline justify-between gap-4 border-b border-line py-3">
-                    <div className="min-w-0">
-                      <p className="font-semibold [overflow-wrap:anywhere]">{u.mystery ? "A mystery game" : u.title}</p>
-                      <p className="text-sm text-muted">{STORE_LABEL[u.store]}</p>
+                  <li key={`${u.source}-${u.title}-${u.startsAt.getTime()}`} className="flex items-center gap-3 border-b border-line py-3">
+                    <StoreLogo store={u.store} className="size-7" />
+                    <div className="min-w-0 flex-1 sm:flex sm:items-center sm:justify-between sm:gap-4">
+                      <p className="leading-snug font-semibold [overflow-wrap:anywhere]">{u.mystery ? "A mystery game" : u.title}</p>
+                      <p className="text-sm max-sm:mt-0.5 sm:shrink-0 sm:text-right">
+                        <span className="sm:block sm:font-semibold">
+                          Starts <Moment at={u.startsAt.getTime()} />
+                        </span>
+                        <span aria-hidden="true" className="text-muted sm:hidden">
+                          {" · "}
+                        </span>
+                        <span className="text-muted">
+                          <Until at={u.startsAt.getTime()} />
+                        </span>
+                      </p>
                     </div>
-                    <p className="shrink-0 text-right text-sm">
-                      <span className="block font-semibold">
-                        Starts <Moment at={u.startsAt.getTime()} />
-                      </span>
-                      <span className="text-muted">
-                        <Until at={u.startsAt.getTime()} />
-                      </span>
-                    </p>
                   </li>
                 ))}
               </ul>
@@ -150,13 +153,11 @@ export default async function Home() {
             <Section id="missed" title="Just missed">
               <ul className="grid gap-x-6 text-muted sm:grid-cols-2 lg:grid-cols-3">
                 {justEnded.map((item) => (
-                  <li key={item.slug} className="flex items-baseline justify-between gap-4 border-b border-line py-3">
-                    <div className="min-w-0">
-                      <Link href={`/g/${item.slug}`} className="text-ink/80 [overflow-wrap:anywhere] hover:underline underline-offset-2">
-                        {item.title}
-                      </Link>
-                      <p className="text-sm">{placeText(item)}</p>
-                    </div>
+                  <li key={item.slug} className="flex items-center gap-3 border-b border-line py-3">
+                    <StoreLogo store={item.store} className="size-5" />
+                    <Link href={`/g/${item.slug}`} className="min-w-0 flex-1 leading-snug text-ink/80 [overflow-wrap:anywhere] hover:underline underline-offset-2">
+                      {item.title}
+                    </Link>
                     <p className="shrink-0 text-sm">
                       Ended <Ago at={item.endedAt ?? item.endsAt ?? item.firstSeenAt} />
                     </p>

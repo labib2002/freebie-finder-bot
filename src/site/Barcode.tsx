@@ -21,7 +21,7 @@ export function Barcode({
   const { bars, digits: number } = pattern(item.slug);
   const cut = passedShare(item, now) * WIDTH;
   return (
-    <span className={`inline-flex flex-col ${className}`} aria-hidden="true">
+    <span className={`inline-flex flex-col ${className}`} aria-hidden="true" title={item.endsAt ? "Faded bars: the time that is already over" : undefined}>
       <svg
         className="bars block w-full"
         viewBox={`0 0 ${WIDTH} 10`}
@@ -41,7 +41,7 @@ export function Barcode({
         ))}
       </svg>
       {digits ? (
-        <span className="-mt-[3px] block text-center text-[10px] leading-none tracking-[0.18em] [font-stretch:80%]">{number}</span>
+        <span className="-mt-[3px] block text-center text-[10px] leading-none tracking-[0.18em] whitespace-nowrap [font-stretch:80%]">{number}</span>
       ) : null}
     </span>
   );

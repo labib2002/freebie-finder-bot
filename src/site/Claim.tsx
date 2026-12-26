@@ -2,8 +2,9 @@
 
 import type { ReactNode } from "react";
 import type { EpicOffer } from "../engine/types.ts";
-import { type Link, claimLinks, linkPending, phoneLinks } from "../format.ts";
+import { type Link, claimLinks, linkPending, onStore, phoneLinks } from "../format.ts";
 import { useDeadline } from "./Clock.tsx";
+import { HaveCell } from "./Have.tsx";
 import { useClosed } from "./country.ts";
 import type { Item } from "./item.ts";
 import { opened } from "./mine.ts";
@@ -15,12 +16,11 @@ const soft = "border border-ink/25 text-ink hover:border-ink";
 
 const SHORT: Record<EpicOffer["platform"], string> = { windows: "PC", android: "Android", ios: "iPhone" };
 
-type Size = "hero" | "card" | "row";
+type Size = "hero" | "card";
 
 export const padFor: Record<Size, string> = {
   hero: "min-h-12 px-4 text-base",
   card: "px-3 py-1.5 text-[15px]",
-  row: "px-3 text-sm whitespace-nowrap",
 };
 
 interface Edition extends Link {
@@ -56,64 +56,37 @@ export function Shop({ item, link, className, children }: { item: Item; link: Li
   );
 }
 
-/** Until the direct link is known, only Epic's app has the game, and a computer has nothing to open. */
-function AppClaim({ item, button, waiting, className }: { item: Item; button: string; waiting: string; className: string }) {
-  const name = <span className="sr-only">: {item.title}</span>;
-  return (
-    <div className={className}>
-      <div className="hidden phone:contents">
-        <Shop item={item} link={{ text: "", url: item.url }} className={button}>
-          Get it in the Epic app{name}
-        </Shop>
-      </div>
-      <span className={`${waiting} phone:hidden`}>Direct link coming soon{name}</span>
-    </div>
-  );
-}
-
-/** The claim buttons alone. */
-export function Claim({ item, size = "card", className = "" }: { item: Item; size?: Size; className?: string }) {
+/** The claim buttons of a card or a game page. */
+export function Claim({ item, size = "card" }: { item: Item; size?: Size }) {
   const { ended } = useDeadline(item.endsAt, item.endsExact);
   const mine = useStanding(item).kind === "here";
   const main = useClosed(item) || mine ? soft : loud;
   const button = `${buttonBase} ${padFor[size]}`;
-  const quiet = `${button} border border-line text-muted ${size === "row" ? "" : "w-full"}`;
+  const quiet = `${button} w-full border border-line text-muted`;
+  const name = <span className="sr-only">: {item.title}</span>;
   if (ended) {
     return (
-      <span className={`${quiet} ${className}`} aria-disabled="true">
+      <span className={quiet} aria-disabled="true">
         Ended<span className="sr-only">: {item.title} can no longer be claimed</span>
       </span>
     );
   }
+  // Until the direct link is known, only Epic's app has the game, and a computer has nothing to open.
   if (linkPending(item)) {
-    return <AppClaim item={item} button={size === "row" ? `${button} ${soft}` : `${button} w-full ${main}`} waiting={quiet} className={className} />;
-  }
-  const { editions } = split(item);
-  if (size === "row") {
-    const short = editions.length > 1;
     return (
-      <div className={`flex gap-2 ${className}`}>
-        {editions.map((e) => (
-          <Shop key={e.url} item={item} link={e} className={`${button} ${soft}`}>
-            {short ? (
-              <>
-                <span className="sr-only">Claim {item.title}: </span>
-                {e.short}
-              </>
-            ) : (
-              <>
-                {e.text}
-                <span className="sr-only">: {item.title}</span>
-              </>
-            )}
+      <div>
+        <div className="hidden phone:contents">
+          <Shop item={item} link={{ text: "", url: item.url }} className={`${button} w-full ${main}`}>
+            Get it in the Epic app{name}
           </Shop>
-        ))}
+        </div>
+        <span className={`${quiet} phone:hidden`}>Direct link coming soon{name}</span>
       </div>
     );
   }
   return (
-    <div className={`flex flex-wrap gap-2 ${className}`}>
-      {editions.map((e) => (
+    <div className="flex flex-wrap gap-2">
+      {split(item).editions.map((e) => (
         <Shop
           key={e.url}
           item={item}
@@ -121,9 +94,55 @@ export function Claim({ item, size = "card", className = "" }: { item: Item; siz
           className={`${button} ${e.together ? "basis-full" : "min-w-[8.5rem] flex-1"} ${e.together ? soft : main}`}
         >
           {e.text}
-          <span className="sr-only">: {item.title}</span>
+          {name}
         </Shop>
       ))}
+    </div>
+  );
+}
+
+const CELL =
+  "relative -ml-px inline-flex min-h-11 min-w-18 items-center justify-center border border-ink/25 px-3 text-sm font-semibold whitespace-nowrap first:ml-0 first:rounded-l-sm md:min-w-22";
+const PRESS = "hover:z-1 hover:border-ink focus-visible:z-1";
+
+/** The claim buttons of a compact row, joined with "I have it". The row's logo already says which shop. */
+export function RowClaim({ item, className = "" }: { item: Item; className?: string }) {
+  const { ended } = useDeadline(item.endsAt, item.endsExact);
+  const { editions } = split(item);
+  const pending = linkPending(item);
+  return (
+    <div className={`flex flex-wrap justify-end ${className}`}>
+      {ended ? (
+        <span className={`${CELL} text-muted`} aria-disabled="true">
+          Ended<span className="sr-only">: {item.title} can no longer be claimed</span>
+        </span>
+      ) : pending ? (
+        <span className="contents">
+          <Shop item={item} link={{ text: "", url: item.url }} className={`${CELL} ${PRESS} not-phone:hidden`}>
+            Get it in the app<span className="sr-only">: {item.title}</span>
+          </Shop>
+          <span className={`${CELL} rounded-l-sm text-muted phone:hidden`}>
+            Link coming soon<span className="sr-only">: {item.title}</span>
+          </span>
+        </span>
+      ) : editions.length === 1 ? (
+        <Shop item={item} link={editions[0]} className={`${CELL} ${PRESS}`}>
+          {item.via && item.store === "other" ? "Get key" : "Claim"}
+          <span className="sr-only">
+            {" "}
+            {item.title}
+            {onStore(item.store)}
+          </span>
+        </Shop>
+      ) : (
+        editions.map((e) => (
+          <Shop key={e.url} item={item} link={e} className={`${CELL} ${PRESS} min-w-0! max-md:px-2`}>
+            <span className="sr-only">Claim {item.title}: </span>
+            {e.short}
+          </Shop>
+        ))
+      )}
+      <HaveCell item={item} look="row" />
     </div>
   );
 }

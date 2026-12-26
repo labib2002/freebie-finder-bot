@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { STORE_LABEL, price } from "../format.ts";
+import { price } from "../format.ts";
 import type { Owned } from "../people/api.ts";
 import { Account, KeepList } from "./SignIn.tsx";
+import { StoreLogo } from "./StoreLogo.tsx";
 import { afterSignIn, haveAgain, haveNot, useMine } from "./mine.ts";
 
 const noop = () => () => {};
@@ -97,8 +98,9 @@ function List({ owned }: { owned: Owned[] }) {
         ) : (
           <li
             key={row.entry.game}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-line py-3 sm:grid-cols-[minmax(0,1fr)_6rem_auto]"
+            className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line py-3 sm:grid-cols-[1.75rem_minmax(0,1fr)_6rem_auto] sm:gap-x-5"
           >
+            <StoreLogo store={row.entry.store} className="size-7" />
             <div className="min-w-0">
               <h2 className="font-semibold leading-snug [overflow-wrap:anywhere]">
                 <Link href={`/g/${row.entry.slug}`} className="hover:underline underline-offset-2">
@@ -106,10 +108,7 @@ function List({ owned }: { owned: Owned[] }) {
                 </Link>
               </h2>
               <p className="text-sm text-muted">
-                {row.entry.store === "other" ? "Another store" : STORE_LABEL[row.entry.store]}
-                <span aria-hidden="true"> · </span>
-                <span className="sr-only">, </span>
-                since {day.format(row.entry.at)}
+                Since {day.format(row.entry.at)}
                 {row.entry.priceCents ? (
                   <span className="sm:hidden">
                     <span aria-hidden="true"> · </span>

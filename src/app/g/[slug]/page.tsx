@@ -16,7 +16,7 @@ import { Label } from "../../../site/Label.tsx";
 import { type Time, otherPlace, timesFree } from "../../../site/before.ts";
 import { toItem } from "../../../site/item.ts";
 import { isSlug } from "../../../site/slug.ts";
-import { Stamp, YoursNote } from "../../../site/Yours.tsx";
+import { Stamp } from "../../../site/Yours.tsx";
 
 export const revalidate = 3600;
 
@@ -101,16 +101,15 @@ export default async function GiveawayPage({ params }: Props) {
             </p>
           </div>
         ) : null}
-        <article className="grid items-start gap-x-10 gap-y-6 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <article className="grid items-start gap-x-6 gap-y-6 md:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-x-10">
           <div className={ended ? "opacity-60 grayscale" : ""}>
             <Artwork url={g.imageUrl} title={g.title} sizes="(min-width: 768px) 60vw, 100vw" eager className="rounded-t-sm">
               <Stamp item={item} />
             </Artwork>
             <div className="h-1.5 bg-rail" />
           </div>
-          <div className="mx-2 md:mx-0">
+          <div className="mx-2 max-md:-mt-6 md:mx-0">
             <Label item={item} size="xl" heading="h1" link={false} />
-            <YoursNote item={item} className="mt-3" />
             <ClaimBlock item={item} size="hero" others={others} className="mt-3" />
           </div>
           <div className="grid gap-8 md:col-start-1">

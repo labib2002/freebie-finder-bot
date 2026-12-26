@@ -2,22 +2,23 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { STORES, type Store } from "../engine/types.ts";
-import { STORE_LABEL, countryName, placeText, price } from "../format.ts";
+import { STORE_LABEL, countryName, price } from "../format.ts";
 import { Artwork } from "./Artwork.tsx";
 import { Barcode } from "./Barcode.tsx";
-import { Claim, TimeLeft } from "./Claim.tsx";
+import { RowClaim, TimeLeft } from "./Claim.tsx";
 import { ClaimBlock } from "./ClaimBlock.tsx";
 import { useClock } from "./Clock.tsx";
-import { Box, HaveBox } from "./Have.tsx";
-import { Joined, Label, ratingText } from "./Label.tsx";
+import { Box } from "./Have.tsx";
+import { About, Label } from "./Label.tsx";
+import { StoreLogo } from "./StoreLogo.tsx";
 import { useClosed, useCountry } from "./country.ts";
 import type { Item } from "./item.ts";
 import { hideMine, useMine } from "./mine.ts";
 import { companions, linesOf } from "./order-lines.ts";
 import { type Mine, standing } from "./owned.ts";
-import { Stamp, YoursNote, ownedLine, useStanding } from "./Yours.tsx";
+import { Stamp, ownedLine, useStanding } from "./Yours.tsx";
 
 const SORTS = { best: "Best first", ending: "Ending soon", newest: "Newest" } as const;
 type Sort = keyof typeof SORTS;
@@ -84,7 +85,7 @@ const HOW: Record<Item["tier"], string> = {
   small: "Low price, few reviews or mixed ones.",
 };
 
-function SectionHead({ id, title, n, how, first }: { id: string; title: string; n: number; how: string; first: boolean }) {
+function SectionHead({ id, title, n, how }: { id: string; title: string; n: number; how: string }) {
   return (
     <>
       <div className="flex items-baseline justify-between gap-4 border-b border-line pb-2">
@@ -93,17 +94,7 @@ function SectionHead({ id, title, n, how, first }: { id: string; title: string; 
         </h2>
         <p className="shrink-0 text-sm text-muted">{count(n)}</p>
       </div>
-      <p className="mt-2 mb-5 text-sm leading-snug text-muted">
-        {how}
-        {first ? (
-          <>
-            {" "}
-            <Link href="/how#sorting" className="text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
-              How games are sorted
-            </Link>
-          </>
-        ) : null}
-      </p>
+      <p className="mt-2 mb-5 text-sm leading-snug text-muted">{how}</p>
     </>
   );
 }
@@ -121,7 +112,7 @@ function Shelved({ item, eager, sizes }: { item: Item; eager?: boolean; sizes: s
 
 function Hero({ item, others }: { item: Item; others?: Item[] }) {
   return (
-    <article className="grid items-start gap-x-8 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+    <article className="grid items-start gap-x-6 md:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-x-8">
       <div>
         <Shelved item={item} eager sizes="(min-width: 768px) 60vw, 100vw" />
         {item.blurb ? (
@@ -130,75 +121,117 @@ function Hero({ item, others }: { item: Item; others?: Item[] }) {
       </div>
       <div className="mx-2 md:mx-0">
         <Label item={item} size="xl" />
-        <YoursNote item={item} className="mt-3" />
         <ClaimBlock item={item} size="hero" others={others} className="mt-3" />
       </div>
     </article>
   );
 }
 
+/** The parts of a card are rows of the shelf's own grid. So they start at the same height in every card next to each other. */
+const SHELF = "-mb-10 grid gap-x-6";
+
 function Card({ item, others, size = "md" }: { item: Item; others?: Item[]; size?: "lg" | "md" }) {
   return (
-    <li className="flex flex-col">
+    <li className="row-span-5 mb-10 grid grid-cols-[minmax(0,1fr)] grid-rows-subgrid">
       <Shelved
         item={item}
         sizes={size === "lg" ? "(min-width: 768px) 50vw, 100vw" : "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"}
       />
-      <div className="mx-2 flex flex-1 flex-col">
-        <Label item={item} size={size} />
-        <YoursNote item={item} className="mt-2.5" />
-        <ClaimBlock item={item} others={others} className="mt-2.5" />
-      </div>
+      <Label item={item} size={size} className="mx-2" />
+      <ClaimBlock item={item} others={others} className="mx-2 pt-2.5" />
     </li>
   );
 }
 
 /** A compact line: small games, and the Amazon Prime list. */
-export function Row({ item }: { item: Item }) {
+function Row({ item }: { item: Item }) {
   const s = useStanding(item);
   const { now } = useClock();
   const closed = useClosed(item);
-  const line = ownedLine(s, now) ?? (closed && `Not available in ${countryName(closed)}`);
+  const note = ownedLine(s, now) ?? (closed ? `Not available in ${countryName(closed)}` : null);
   const mine = s.kind === "here";
-  const prime = item.store === "prime";
-  const place = prime ? (item.via ? `Plays on ${item.via}` : "Amazon Games app") : placeText(item);
-  const rating = ratingText(item);
   return (
-    <li className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 border-b border-line py-2.5 md:grid-cols-[2.75rem_minmax(0,1fr)_5.5rem_11.5rem_12rem] md:gap-x-4">
-      <HaveBox item={item} className="row-span-2 -ml-3 self-start md:row-span-1 md:self-center" />
-      <div className="min-w-0 pt-2.5 md:py-1">
+    <li className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] gap-x-3 border-b border-line py-3.5 md:col-span-full md:min-h-18 md:grid-cols-subgrid md:items-center md:gap-x-5 md:py-2">
+      <div className="flex max-md:row-span-2 max-md:items-start">
+        <StoreLogo store={item.store} className={`size-7 ${mine ? "opacity-50" : ""}`} />
+      </div>
+      <div className="max-md:contents md:min-w-0">
         <h3 className={`font-semibold leading-snug [overflow-wrap:anywhere] ${mine ? "text-muted" : ""}`}>
           <Link href={`/g/${item.slug}`} className="hover:underline underline-offset-2">
             {item.title}
           </Link>
         </h3>
-        <p className="text-sm text-muted">
-          <Joined parts={rating ? [place, rating] : [place]} />
+        <p className="mt-0.5 text-sm text-muted max-md:col-span-2 max-md:col-start-2 max-md:row-start-2">
+          <About item={item} note={note} row />
         </p>
-        {line ? (
-          <p className="text-sm font-semibold leading-snug">
-            {line}
-          </p>
-        ) : null}
       </div>
-      <div className="col-start-2 flex flex-wrap items-center gap-x-4 gap-y-2 md:contents">
-        <p className="text-sm text-muted md:text-right">
-          {item.priceCents ? (
-            <>
-              <span className="sr-only">Normally </span>
-              <s>{price(item.priceCents)}</s>
-            </>
-          ) : prime ? null : (
-            "Price not known"
-          )}
-        </p>
-        <div className="flex min-w-0 items-center gap-2.5 text-sm">
-          <Barcode item={item} height={18} digits={false} className={`w-12 shrink-0 text-ink ${mine ? "opacity-40" : ""}`} />
+      <p className="text-right text-sm leading-snug whitespace-nowrap text-muted max-md:col-start-3 max-md:row-start-1 md:max-w-20 md:whitespace-normal">
+        {item.priceCents ? (
+          <>
+            <span className="sr-only">Normally </span>
+            <s>{price(item.priceCents)}</s>
+          </>
+        ) : item.store === "prime" ? null : (
+          "Price not known"
+        )}
+      </p>
+      <div className="col-span-2 col-start-2 mt-2.5 flex flex-wrap items-center justify-between gap-2 md:contents">
+        <div className="flex items-center gap-2.5 text-sm leading-snug">
+          <Barcode item={item} height={18} digits={false} className={`w-12 shrink-0 text-ink max-lg:hidden ${mine ? "opacity-40" : ""}`} />
           <TimeLeft item={item} when={false} />
         </div>
-        <Claim item={item} size="row" className="ml-auto md:justify-self-end" />
+        <RowClaim item={item} className="ml-auto md:justify-self-end" />
       </div>
     </li>
+  );
+}
+
+function Rows({ items }: { items: Item[] }) {
+  return (
+    <ul className="border-t border-line md:grid md:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] md:gap-x-5">
+      {items.map((item) => (
+        <Row key={item.slug} item={item} />
+      ))}
+    </ul>
+  );
+}
+
+/** The shops as logos. Only the picked one also shows its name. */
+function StorePick({ items, stores, store, pick }: { items: Item[]; stores: Store[]; store: Store | null; pick: (store: Store | null) => void }) {
+  const bar = useRef<HTMLDivElement>(null);
+  // On a phone the bar is wider than the screen, and the picked shop must not hide behind its edge.
+  useEffect(() => {
+    const picked = bar.current?.querySelector("[aria-pressed=true]");
+    if (!bar.current || !picked) return;
+    const [outer, inner] = [bar.current.getBoundingClientRect(), picked.getBoundingClientRect()];
+    bar.current.scrollLeft += inner.left + inner.width / 2 - outer.left - outer.width / 2;
+  }, [store]);
+  return (
+    <div
+      ref={bar}
+      role="group"
+      aria-label="Show games from"
+      className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] max-sm:w-[calc(100%+2rem)] motion-safe:scroll-smooth sm:mx-0 sm:max-w-full sm:flex-wrap sm:overflow-visible sm:px-0"
+    >
+      {[null, ...stores].map((s) => {
+        const active = store === s;
+        return (
+          <button
+            key={s ?? "all"}
+            type="button"
+            aria-pressed={active}
+            onClick={() => pick(s)}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-sm border px-3 text-sm whitespace-nowrap ${
+              active ? "border-ink bg-ink font-semibold text-page" : "border-line bg-surface hover:border-ink/50"
+            }`}
+          >
+            {s ? <StoreLogo store={s} named={!active} className="size-5" /> : "All"}
+            {s && active ? STORE_LABEL[s] : null}
+            <span className={active ? "" : "text-muted"}>{s ? items.filter((item) => item.store === s).length : items.length}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -215,13 +248,13 @@ function HideMine({ n }: { n: number }) {
       }`}
     >
       <Box on={mine.hide} />
-      Hide what I have
+      Hide owned
       <span className="text-muted">{n}</span>
     </button>
   );
 }
 
-/** `prime` is listed elsewhere on the page and only counts towards "Hide what I have". */
+/** `prime` is listed elsewhere on the page and only counts towards "Hide owned". */
 export function Shelf({ items, prime = [] }: { items: Item[]; prime?: Item[] }) {
   const mine = useMine();
   const stores = STORES.filter((s) => items.some((item) => item.store === s));
@@ -233,9 +266,7 @@ export function Shelf({ items, prime = [] }: { items: Item[]; prime?: Item[] }) 
   const good = shown.filter((item) => item.tier === "good");
   const small = shown.filter((item) => item.tier === "small");
   const smallShown = allSmall ? small : small.slice(0, SMALL_PREVIEW);
-  const perStore = (s: Store) => items.filter((item) => item.store === s).length;
   const owned = [...items, ...prime].filter((item) => isMine(mine, item)).length;
-  const first = big.length ? "big" : good.length ? "good" : "small";
   const country = useCountry();
   const { now } = useClock();
   const epic = items.filter((item) => item.store === "epic");
@@ -257,30 +288,8 @@ export function Shelf({ items, prime = [] }: { items: Item[]; prime?: Item[] }) 
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-12 sm:gap-16">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-        <div
-          role="group"
-          aria-label="Show games from"
-          className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
-        >
-          {[null, ...stores].map((s) => {
-            const active = store === s;
-            return (
-              <button
-                key={s ?? "all"}
-                type="button"
-                aria-pressed={active}
-                onClick={() => set({ store: s })}
-                className={`min-h-11 shrink-0 rounded-sm border px-3 text-sm whitespace-nowrap ${
-                  active ? "border-ink bg-ink font-semibold text-page" : "border-line bg-surface hover:border-ink/50"
-                }`}
-              >
-                {s ? STORE_LABEL[s] : "All stores"}
-                <span className={active ? "ml-1.5" : "ml-1.5 text-muted"}>{s ? perStore(s) : items.length}</span>
-              </button>
-            );
-          })}
-        </div>
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <StorePick items={items} stores={stores} store={store} pick={(next) => set({ store: next })} />
         <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
           <HideMine n={owned} />
           <label className="flex shrink-0 items-center gap-2 text-sm text-muted">
@@ -301,15 +310,15 @@ export function Shelf({ items, prime = [] }: { items: Item[]; prime?: Item[] }) 
       </div>
 
       {chosen.length > 0 && shown.length === 0 ? (
-        <p className="text-lg text-muted">You have every game shown here. Turn off "Hide what I have" to see them again.</p>
+        <p className="text-lg text-muted">You have every game shown here. Turn off "Hide owned" to see them again.</p>
       ) : null}
 
       {big.length > 0 ? (
         <section aria-labelledby="big">
-          <SectionHead id="big" title="Big games" n={big.length} how={HOW.big} first={first === "big"} />
+          <SectionHead id="big" title="Big games" n={big.length} how={HOW.big} />
           <Hero item={big[0]} others={othersFor(big[0])} />
           {big.length > 1 ? (
-            <ul className="mt-10 grid gap-x-6 gap-y-10 md:grid-cols-2">
+            <ul className={`mt-10 md:grid-cols-2 ${SHELF}`}>
               {big.slice(1).map((item) => (
                 <Card key={item.slug} item={item} others={othersFor(item)} size="lg" />
               ))}
@@ -320,8 +329,8 @@ export function Shelf({ items, prime = [] }: { items: Item[]; prime?: Item[] }) 
 
       {good.length > 0 ? (
         <section aria-labelledby="good">
-          <SectionHead id="good" title="Worth claiming" n={good.length} how={HOW.good} first={first === "good"} />
-          <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          <SectionHead id="good" title="Worth claiming" n={good.length} how={HOW.good} />
+          <ul className={`sm:grid-cols-2 lg:grid-cols-3 ${SHELF}`}>
             {good.map((item) => (
               <Card key={item.slug} item={item} others={othersFor(item)} />
             ))}
@@ -331,12 +340,8 @@ export function Shelf({ items, prime = [] }: { items: Item[]; prime?: Item[] }) 
 
       {small.length > 0 ? (
         <section aria-labelledby="small">
-          <SectionHead id="small" title="Small games" n={small.length} how={HOW.small} first={first === "small"} />
-          <ul className="border-t border-line">
-            {smallShown.map((item) => (
-              <Row key={item.slug} item={item} />
-            ))}
-          </ul>
+          <SectionHead id="small" title="Small games" n={small.length} how={HOW.small} />
+          <Rows items={smallShown} />
           {small.length > SMALL_PREVIEW && !allSmall ? (
             <button
               type="button"
@@ -358,18 +363,8 @@ export function PrimeShelf({ items }: { items: Item[] }) {
   if (shown.length === 0) return null;
   return (
     <section aria-labelledby="prime" className="scroll-mt-6">
-      <div className="mb-4 flex items-baseline justify-between gap-4 border-b border-line pb-2">
-        <h2 id="prime" className="text-xl font-bold sm:text-2xl">
-          With Amazon Prime
-        </h2>
-        <p className="shrink-0 text-sm text-muted">{count(shown.length)}</p>
-      </div>
-      <p className="-mt-1 mb-3 text-[15px] text-muted">You need an Amazon Prime membership to claim these.</p>
-      <ul className="border-t border-line">
-        {shown.map((item) => (
-          <Row key={item.slug} item={item} />
-        ))}
-      </ul>
+      <SectionHead id="prime" title="With Amazon Prime" n={shown.length} how="You need an Amazon Prime membership to claim these." />
+      <Rows items={shown} />
     </section>
   );
 }

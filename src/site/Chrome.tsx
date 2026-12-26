@@ -71,11 +71,6 @@ export function Footer({ children, egdata = Boolean(config.egdataKey) }: { child
         </div>
         <ul className="flex flex-wrap gap-x-5 gap-y-2">
           <li>
-            <Link href="/how" className={link}>
-              How this works
-            </Link>
-          </li>
-          <li>
             <Link href="/mine" className={link}>
               Your games
             </Link>

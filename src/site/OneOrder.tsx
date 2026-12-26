@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { EpicOffer } from "../engine/types.ts";
 import { countryName, epicOrder, price } from "../format.ts";
 import { Claim, buttonBase, loud, padFor } from "./Claim.tsx";
@@ -22,11 +22,21 @@ function Switch({ on }: { on: boolean }) {
   );
 }
 
-/** The claim button of an Epic game, with a switch below it that puts the other free Epic games into the same order. */
-export function OneOrder({ item, others, size }: { item: Item; others: Item[]; size: "hero" | "card" }) {
+function useLines(item: Item, others: Item[]): Line[] {
   const mine = useMine();
   const country = useCountry();
   const { now } = useClock();
+  return linesOf(item, others, mine, country, now);
+}
+
+/** How many of the others can go into the same order. */
+export const useCompanions = (item: Item, others: Item[]): number => companions(useLines(item, others), item);
+
+/** The claim button of an Epic game, with a switch below it that puts the other free Epic games into the same order. */
+export function OneOrder({ item, others, size, link }: { item: Item; others: Item[]; size: "hero" | "card"; link: ReactNode }) {
+  const lines = useLines(item, others);
+  const more = companions(lines, item);
+  const country = useCountry();
   const [on, setOn] = useState(false);
   const [choices, setChoices] = useState<Record<string, boolean>>({});
   const block = useRef<HTMLDivElement>(null);
@@ -41,10 +51,6 @@ export function OneOrder({ item, others, size }: { item: Item; others: Item[]; s
     window.addEventListener("hashchange", arrive);
     return () => window.removeEventListener("hashchange", arrive);
   }, []);
-
-  const lines = linesOf(item, others, mine, country, now);
-  const more = companions(lines, item);
-  if (more === 0) return <Claim item={item} size={size} />;
 
   const ticked = (line: Line) => choices[line.key] ?? goesIn(line);
   const chosen = lines.filter(ticked);
@@ -69,16 +75,19 @@ export function OneOrder({ item, others, size }: { item: Item; others: Item[]; s
           Tick a game first
         </span>
       )}
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        onClick={() => setOn(!on)}
-        className={`mt-1 flex min-h-11 items-center gap-2.5 text-left text-sm leading-snug ${on ? "" : "text-muted hover:text-ink"}`}
-      >
-        <Switch on={on} />
-        Add {more} more free Epic {more === 1 ? "game" : "games"}
-      </button>
+      <div className="mt-1 flex items-center gap-4">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          onClick={() => setOn(!on)}
+          className={`flex min-h-11 items-center gap-2.5 text-left text-sm leading-snug ${on ? "" : "text-muted hover:text-ink"}`}
+        >
+          <Switch on={on} />
+          Add {more} more free Epic {more === 1 ? "game" : "games"}
+        </button>
+        {link}
+      </div>
       {on ? (
         <fieldset className="mb-2 border-t border-line">
           <legend className="sr-only">Games in the order</legend>
