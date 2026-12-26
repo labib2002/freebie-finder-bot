@@ -394,7 +394,7 @@ const upcoming: Upcoming[] = [
   },
 ];
 
-const counts: Record<SourceId, number> = { epic: 2, steam: 1, gog: 0, prime: 2, itch: 17, egdata: 2, gamerpower: 38 };
+const counts: Record<SourceId, number> = { epic: 2, steam: 1, gog: 0, prime: 2, itch: 17, egdata: 2, lootscraper: 1, gamerpower: 38 };
 
 const conn = await connection();
 await migrate(conn);

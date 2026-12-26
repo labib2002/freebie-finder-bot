@@ -28,7 +28,7 @@ export const DEATHLOOP: Facts = { appId: 1252330, priceCents: 5999, rating: { pe
 
 export function world(db: Db, start: string) {
   let clock = at(start);
-  const shops = { epic: shop("epic"), gog: shop("gog"), prime: shop("prime"), gamerpower: shop("gamerpower") };
+  const shops = { epic: shop("epic"), gog: shop("gog"), prime: shop("prime"), lootscraper: shop("lootscraper"), gamerpower: shop("gamerpower") };
   const mail = mailbox();
   const steam = new Map<string, Facts | Error>([["DEATHLOOP", DEATHLOOP]]);
   const itch = new Map<string, ShopRecord | Error>();

@@ -1,9 +1,10 @@
 import { eq, inArray, isNull, like, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { type Giveaway, type NewGiveaway, deliveries, giveawayKeys, giveaways } from "../db/schema.ts";
+import { phoneLinks } from "../format.ts";
 import { DAY, HOUR } from "./clock.ts";
 import { storeLink, titleKey } from "./identity.ts";
-import type { Merged } from "./merge.ts";
+import { type Merged, onePerEdition } from "./merge.ts";
 import { TIERS, type SourceId } from "./types.ts";
 import { ratingOf, tierOf } from "./verdict.ts";
 
@@ -16,6 +17,8 @@ export interface Recorded {
   raised: Giveaway[];
   /** The deadline changed. */
   moved: Giveaway[];
+  /** The direct link for a phone became known. */
+  linked: Giveaway[];
   /** Listings that could not be stored. They never hold up the others. */
   problems: string[];
 }
@@ -24,7 +27,7 @@ const union = <T>(a: T[], b: T[]) => [...new Set([...a, ...b])];
 const time = (date: Date | null) => date?.getTime() ?? 0;
 
 export async function record(db: Db, findings: Merged[], now: Date): Promise<Recorded> {
-  const result: Recorded = { opened: [], raised: [], moved: [], problems: [] };
+  const result: Recorded = { opened: [], raised: [], moved: [], linked: [], problems: [] };
   for (const item of findings) {
     try {
       await recordOne(db, item, now, result);
@@ -69,6 +72,7 @@ const endedByStore = (g: Giveaway, now: Date) => g.official && g.endsExact && g.
 function note(result: Recorded, previous: Giveaway, next: Giveaway) {
   if (TIERS.indexOf(next.tier) < TIERS.indexOf(previous.tier)) result.raised.push(next);
   if (Math.abs(time(next.endsAt) - time(previous.endsAt)) >= HOUR || previous.endedAt) result.moved.push(next);
+  if (phoneLinks(next).length > phoneLinks(previous).length) result.linked.push(next);
 }
 
 async function findByKeys(db: Db, keys: string[]): Promise<Giveaway[]> {
@@ -86,7 +90,8 @@ function refreshed(current: Giveaway, item: Merged, now: Date): Partial<NewGivea
     titleKey: item.official ? titleKey(item.title) : current.titleKey,
     platforms: union(current.platforms, item.platforms),
     url: item.official || linkQuality(item.url) > linkQuality(current.url) ? item.url : current.url,
-    offers: item.offers ?? current.offers,
+    offers: onePerEdition([...(item.offers ?? []), ...(current.offers ?? [])]),
+    pages: onePerEdition([...(item.pages ?? []), ...(current.pages ?? [])]),
     official,
     sources: union(current.sources, item.sources),
     via: current.via ?? item.via,
@@ -138,6 +143,7 @@ async function open(db: Db, item: Merged, previous: Giveaway | null, now: Date):
       platforms: item.platforms,
       url: item.url,
       offers: item.offers,
+      pages: item.pages,
       official: item.official,
       sources: item.sources,
       via: item.via,

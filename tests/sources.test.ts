@@ -9,6 +9,7 @@ import { cleanGiveawayTitle, gamerpower, gamerpowerAnswer, parseGamerpower } fro
 import { gog, gogGiveaway, parseGogGiveaway } from "../src/engine/sources/gog.ts";
 import { getJson, getText } from "../src/engine/sources/http.ts";
 import { resolveLink } from "../src/engine/sources/links.ts";
+import { lootscraper, parsePhoneFeed } from "../src/engine/sources/lootscraper.ts";
 import { parsePrimeArticle, prime, splitPrime } from "../src/engine/sources/prime.ts";
 import { sources } from "../src/engine/sources/index.ts";
 import { steamFacts, steamFactsFrom, steamTagNames } from "../src/engine/sources/steam-facts.ts";
@@ -97,7 +98,7 @@ describe("http", () => {
 
 describe("sources list", () => {
   it("has the shops first", () => {
-    expect(sources.map((s) => s.id)).toEqual(["epic", "steam", "gog", "prime", "gamerpower"]);
+    expect(sources.map((s) => s.id)).toEqual(["epic", "steam", "gog", "prime", "lootscraper", "gamerpower"]);
   });
 });
 
@@ -269,6 +270,52 @@ describe("past giveaways", () => {
     expect([...past]).toEqual([
       ["deathloop", [{ from: "2026-12-25", to: "2026-12-26" }, { from: "2025-06-05", to: "2025-06-12" }]],
     ]);
+  });
+});
+
+describe("lootscraper", () => {
+  const android = fixture("lootscraper-android.xml");
+  const ios = fixture("lootscraper-ios.xml");
+  const read = async (time: string) => {
+    const ctx = fakeContext([
+      { match: "_android.xml", body: android },
+      { match: "_ios.xml", body: ios },
+    ]);
+    return (await lootscraper.collect({ ...ctx, now: new Date(time) })).findings;
+  };
+
+  it("makes one game with a direct page for each phone and the exact end", async () => {
+    const found = await read("2026-12-25T20:00:00Z");
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({
+      title: "Calico",
+      store: "epic",
+      device: "mobile",
+      platforms: ["android", "ios"],
+      official: true,
+      url: "https://store.epicgames.com/en-US/p/calico-android-83faf9",
+      startsAt: new Date("2026-12-24T16:05:00Z"),
+      endsAt: new Date("2026-12-31T16:00:00Z"),
+      endsExact: true,
+      imageUrl: "https://cdn1.epicgames.com/spt-assets/43285119b51e47008dd3e8cfa0f6b3e7/calico-ub8o9.jpg",
+      pages: [
+        { platform: "android", slug: "calico-android-83faf9" },
+        { platform: "ios", slug: "calico-ios-868e00" },
+      ],
+    });
+  });
+
+  it("drops a game at its end, and one without an end after a week", async () => {
+    expect((await read("2026-12-18T20:00:00Z")).map(({ title, endsAt, endsExact }) => ({ title, endsAt, endsExact }))).toEqual([
+      { title: "The Dark Meadow", endsAt: null, endsExact: false },
+    ]);
+    expect(await read("2026-12-31T16:00:00Z")).toEqual([]);
+  });
+
+  it("complains about anything it cannot read, and accepts a feed without games", () => {
+    expect(() => parsePhoneFeed("<html></html>", "android", now)).toThrow("feed.eikowagenknecht.com sent an unexpected answer (not a feed)");
+    expect(() => parsePhoneFeed(android.replaceAll("<title>Epic Games (Game,", "<title>Epic ("), "android", now)).toThrow("entries not recognised");
+    expect(parsePhoneFeed(android.replace(/<entry>[^]*<\/entry>/, ""), "android", now)).toEqual([]);
   });
 });
 

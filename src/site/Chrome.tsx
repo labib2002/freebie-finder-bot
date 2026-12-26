@@ -51,6 +51,10 @@ export function Footer({ children, egdata = Boolean(config.egdataKey) }: { child
             Some listings come from{" "}
             <a href="https://www.gamerpower.com" className={link}>
               GamerPower
+            </a>{" "}
+            and{" "}
+            <a href="https://eikowagenknecht.com/lootscraper/" className={link}>
+              LootScraper
             </a>
             .
             {egdata ? (

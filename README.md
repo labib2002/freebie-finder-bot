@@ -16,7 +16,8 @@ It checks the shops all day and tells people in the way they choose:
 | Source | What it covers | How it is read |
 |---|---|---|
 | Epic Games | The free games of the week, with exact deadlines and the number each has in Epic's checkout, and the next ones | The shop's own promotions feed and product data |
-| egdata | Phone games and giveaways by developers on Epic, with their checkout numbers. Only with an API key | Its public API, credited on every page |
+| LootScraper | Epic's phone games, minutes after they start, with exact deadlines and a direct page for each phone | The [public feeds](https://github.com/eikowagenknecht/lootscraper) by eikowagenknecht, credited on every page |
+| egdata | Checkout numbers for phone games, and giveaways by developers on Epic. Only with an API key | Its public API, credited on every page |
 | Steam | Games with a full discount | Shop search, then the game's page for the deadline |
 | GOG | The giveaway on the front page | The shop's page sections |
 | Amazon Prime | The monthly list for members | Amazon's monthly article |
@@ -27,7 +28,7 @@ Steam also supplies the player rating, the tags players give a game, the descrip
 
 Epic's giveaways since 2018 come from the [list that jullebarge keeps](https://github.com/jullebarge/Playnite_EgsFreeGamesChecker). They answer the question "do I already have this one?".
 
-The direct pages of Epic's phone games come from the [list that josephmate keeps](https://github.com/josephmate/EpicFreeGamesList), usually a few hours after a game starts. Messages that went out before get the direct links as soon as they are known. An egdata key makes this immediate.
+When LootScraper misses a phone game, its direct pages come from the [list that josephmate keeps](https://github.com/josephmate/EpicFreeGamesList), by the next morning. Messages that went out before get the direct links as soon as they are known. With an egdata key, both phones also fit in one order.
 
 Left out on purpose: Reddit closed its public feeds in November 2026, SteamDB and IndieGala do not allow automated reading, and IsThereAnyDeal hands out no new API keys until 2027.
 

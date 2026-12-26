@@ -120,7 +120,7 @@ export function Claim({ item, size = "card", className = "" }: { item: Item; siz
 
 function phoneNote(item: Pick<Item, "store" | "device" | "offers" | "pages">): string | null {
   if (item.store !== "epic" || item.device !== "mobile") return null;
-  if (linkPending(item)) return "Phone game. The Epic Games app already has it. The direct link appears here by itself, usually by the next morning.";
+  if (linkPending(item)) return "Phone game. The Epic Games app already has it. The direct link appears here by itself, usually within half an hour.";
   const editions = item.offers?.map((offer) => offer.platform) ?? [];
   if (editions.length) {
     const parts = ["Phone game. Claim it here, then install it from the Epic Games app."];

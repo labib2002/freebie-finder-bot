@@ -1,8 +1,9 @@
-import { identityKeys, storeLink } from "./identity.ts";
-import type { EpicOffer, Finding, Platform, SourceId } from "./types.ts";
+import { alike, identityKeys, storeLink, titleKey } from "./identity.ts";
+import type { EpicOffer, EpicPage, Finding, Platform, SourceId } from "./types.ts";
 
-export interface Merged extends Omit<Finding, "source" | "ref" | "offers"> {
+export interface Merged extends Omit<Finding, "source" | "ref" | "offers" | "pages"> {
   offers: EpicOffer[] | null;
+  pages: EpicPage[] | null;
   keys: string[];
   sources: SourceId[];
   /** The price came from the store, not from an aggregator's estimate. */
@@ -16,13 +17,27 @@ const TRUST: Record<SourceId, number> = {
   prime: 0,
   itch: 0,
   egdata: 1,
-  gamerpower: 2,
+  lootscraper: 2,
+  gamerpower: 3,
 };
+
+const onPhones = (finding: Finding) => finding.store === "epic" && finding.device === "mobile";
+
+/** Others shorten or extend the titles of Epic's phone games. There are only a few of them at a time, so that is no reason to list one twice. */
+function withEpicTitles(findings: Finding[]): Finding[] {
+  const known = findings.filter((finding) => finding.official && onPhones(finding));
+  return findings.map((finding) => {
+    if (finding.official || !onPhones(finding)) return finding;
+    const key = titleKey(finding.title);
+    const game = known.find(({ title }) => titleKey(title) === key) ?? known.find(({ title }) => alike(titleKey(title), key));
+    return game ? { ...finding, title: game.title } : finding;
+  });
+}
 
 /** Groups findings that share any identity key, directly or through a third one. */
 export function groupFindings(findings: Finding[]): Finding[][] {
   const groups: { keys: Set<string>; items: Finding[] }[] = [];
-  for (const finding of findings) {
+  for (const finding of withEpicTitles(findings)) {
     const keys = identityKeys(finding);
     const touching = groups.filter((group) => keys.some((key) => group.keys.has(key)));
     const target = touching[0] ?? { keys: new Set<string>(), items: [] };
@@ -40,10 +55,9 @@ export function groupFindings(findings: Finding[]): Finding[][] {
 
 const EDITIONS: EpicOffer["platform"][] = ["windows", "android", "ios"];
 
-/** One number per edition, from the source that knows best. */
-function editions(ranked: Finding[]): EpicOffer[] | null {
-  const all = ranked.flatMap((finding) => finding.offers ?? []);
-  const found = EDITIONS.flatMap((platform) => all.find((offer) => offer.platform === platform) ?? []);
+/** The first one for each edition, so the best source has to come first. */
+export function onePerEdition<T extends EpicOffer | EpicPage>(all: T[]): T[] | null {
+  const found = EDITIONS.flatMap((platform) => all.find((one) => one.platform === platform) ?? []);
   return found.length ? found : null;
 }
 
@@ -61,7 +75,8 @@ export function mergeFindings(findings: Finding[]): Merged[] {
       device: best.device,
       platforms: [...new Set(ranked.flatMap((finding) => finding.platforms))] as Platform[],
       url: best.official ? best.url : linked.url,
-      offers: editions(ranked),
+      offers: onePerEdition(ranked.flatMap((finding) => finding.offers ?? [])),
+      pages: onePerEdition(ranked.flatMap((finding) => finding.pages ?? [])),
       official: best.official,
       startsAt: first("startsAt"),
       endsAt: dated?.endsAt ?? null,

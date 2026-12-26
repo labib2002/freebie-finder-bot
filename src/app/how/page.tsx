@@ -115,7 +115,10 @@ export default function HowPage() {
             <p className="border-l-4 border-label pl-4 font-semibold">
               A game is listed only when you can keep it. No trials, no free weekends, no games that are always free.
             </p>
-            {config.egdataKey ? <p>Phone games and giveaways by developers on Epic come from egdata.app.</p> : null}
+            <p>
+              Epic leaves its phone games out of its own list. LootScraper publishes them minutes after they start.
+              {config.egdataKey ? " Giveaways by developers on Epic come from egdata.app." : ""}
+            </p>
             <p>
               <Link href="/status" className={link}>
                 See how the checks are going

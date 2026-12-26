@@ -79,6 +79,9 @@ export function storeLink(url: string): StoreLink | null {
 export const titleIdentity = (store: Store, device: Device, title: string) =>
   `title:${store}:${device}:${titleKey(title)}`;
 
+/** "home" and "home-a-unique-horror-adventure". Only means the same game where few games are listed. */
+export const alike = (a: string, b: string) => a === b || a.startsWith(`${b}-`) || b.startsWith(`${a}-`);
+
 /** One game in one shop, however often it is given away there. This is what a person has. */
 export const gameKey = (g: { store: Store; device: Device; titleKey: string }) => `${g.store}:${g.device}:${g.titleKey}`;
 

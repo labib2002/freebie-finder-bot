@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { getHome, getStatus, lastPassAt } from "../src/db/queries.ts";
-import { giveaways, passes, sourceHealth } from "../src/db/schema.ts";
+import { giveaways, passes, sourceHealth, subscribers } from "../src/db/schema.ts";
 import { config } from "../src/config.ts";
 import { DAY, HOUR } from "../src/engine/clock.ts";
 import type { ShopRecord } from "../src/engine/sources/itch.ts";
+import type { EpicPage } from "../src/engine/types.ts";
 import { foundByGamerPower } from "../src/format.ts";
 import { at, finding } from "./helpers.ts";
 import { DEATHLOOP, deathloopAtEpic, deathloopAtGamerPower, gigabash, rulebound, useStore, world as newWorld } from "./world.ts";
@@ -139,6 +140,98 @@ describe("the life of a giveaway", () => {
     expect(w.mail.arrived).toHaveLength(2);
   });
 
+  const calicoAtEpic = (...pages: EpicPage[]) =>
+    finding({
+      source: "lootscraper",
+      ref: "calico",
+      title: "Calico",
+      device: "mobile",
+      platforms: pages.map((page) => page.platform),
+      url: `https://store.epicgames.com/en-US/p/${pages[0].slug}`,
+      endsAt: at("2026-12-31T16:00:00Z"),
+      endsExact: true,
+      pages,
+    });
+
+  it("claims a phone game directly from the first message on, and adds the other phone when it follows", async () => {
+    const w = world("2026-12-24T16:07:00Z");
+    const android = { platform: "android", slug: "calico-android-83faf9" } as const;
+    const ios = { platform: "ios", slug: "calico-ios-868e00" } as const;
+    w.gamerpower.findings = [
+      finding({ title: "Calico", device: "mobile", platforms: ["android", "ios"], priceCents: 1199, url: "https://store.epicgames.com/en-US/mobile", endsAt: at("2026-12-31T23:59:00Z") }),
+    ];
+    w.lootscraper.findings = [calicoAtEpic(android)];
+    await w.pass();
+    await w.pass("2026-12-24T17:10:00Z");
+    expect(w.mail.arrived).toHaveLength(1);
+    expect(w.mail.arrived[0].message.button).toEqual({ text: "Claim for Android", url: "https://store.epicgames.com/en-US/p/calico-android-83faf9" });
+    expect(w.mail.arrived[0].message.html).toContain("Ends Thu 31 Dec at 18:00 Cairo time");
+
+    w.lootscraper.findings = [calicoAtEpic(android, ios)];
+    await w.pass("2026-12-24T17:25:00Z");
+    await w.pass("2026-12-24T17:40:00Z");
+    expect(w.mail.arrived).toHaveLength(2);
+    expect(w.mail.arrived[1].message).toMatchObject({
+      editMessageId: "101",
+      button: { text: "Claim for Android" },
+      more: [{ text: "Claim for iPhone", url: "https://store.epicgames.com/en-US/p/calico-ios-868e00" }],
+    });
+
+    w.lootscraper.findings = [];
+    await w.pass("2026-12-31T16:05:00Z");
+    expect(w.mail.arrived).toHaveLength(3);
+    await w.pass("2026-12-31T16:20:00Z");
+    expect(w.mail.arrived).toHaveLength(3);
+    expect((await store.db.select().from(giveaways)).map((g) => Boolean(g.endedAt))).toEqual([true]);
+  });
+
+  it("counts a phone game once when GamerPower knew it first under a shorter title", async () => {
+    const w = world("2026-10-22T15:10:00Z");
+    const home = { title: "Home", device: "mobile", platforms: ["android"], url: "https://store.epicgames.com/en-US/mobile" } as const;
+    w.gamerpower.findings = [finding({ ...home, platforms: [...home.platforms], ref: "3700", priceCents: 1599 })];
+    await w.pass();
+    await w.pass("2026-10-22T16:15:00Z");
+    expect(w.mail.arrived).toHaveLength(1);
+
+    const page = { platform: "android", slug: "home-android-9ba07f" } as const;
+    w.lootscraper.findings = [
+      finding({ source: "lootscraper", ref: "home-a-unique-horror-adventure", title: "Home: A Unique Horror Adventure", device: "mobile", platforms: ["android"], url: "https://store.epicgames.com/en-US/p/home-android-9ba07f", pages: [page] }),
+    ];
+    await w.pass("2026-10-22T16:30:00Z");
+    w.gamerpower.findings = [];
+    await w.pass("2026-10-22T16:45:00Z");
+    expect(await store.db.select().from(giveaways)).toMatchObject([{ title: "Home: A Unique Horror Adventure", pages: [page], endedAt: null }]);
+    expect(w.mail.arrived).toHaveLength(2);
+    expect(w.mail.arrived[1].message).toMatchObject({ editMessageId: "101", button: { url: "https://store.epicgames.com/en-US/p/home-android-9ba07f" } });
+  });
+
+  it("fills them into Telegram alerts too, but mails nobody twice", async () => {
+    const w = world("2026-12-24T16:20:00Z");
+    const [ann] = await store.db
+      .insert(subscribers)
+      .values([
+        { kind: "telegram", address: "1", level: "all" },
+        { kind: "email", address: "ben@example.com", level: "all" },
+        { kind: "telegram", address: "3", level: "all" },
+      ])
+      .returning();
+    w.steam.set("Calico", { ...DEATHLOOP, appId: 1112890, priceCents: 1199, rating: { percent: 88, count: 2721 } });
+    w.gamerpower.findings = [
+      finding({ ref: "3909", title: "Calico", device: "mobile", platforms: ["android"], priceCents: 1199, url: "https://store.epicgames.com/en-US/mobile", endsAt: at("2026-12-31T23:59:00Z") }),
+    ];
+    await w.pass();
+    expect(w.mail.arrived).toHaveLength(4);
+    await store.db.update(subscribers).set({ pausedAt: w.now() }).where(eq(subscribers.address, "3"));
+
+    w.phones.push({ titleKey: "calico", platform: "android", slug: "calico-android-83faf9", listed: "2026-12-25" });
+    await w.pass("2026-12-25T00:20:00Z");
+    expect(w.mail.arrived.slice(4).map((letter) => letter.outlet).sort()).toEqual(["channel", `sub:${ann.id}`]);
+    const [first, corrected] = w.mail.to(`sub:${ann.id}`);
+    expect(first.message.button?.url).toBe(`${config.appUrl}/g/calico-epic`);
+    expect(corrected.message.editMessageId).toBeTruthy();
+    expect(corrected.message.button?.url).toBe("https://store.epicgames.com/en-US/p/calico-android-83faf9");
+  });
+
   it("corrects the message when the deadline moves", async () => {
     const w = world("2026-12-25T16:05:00Z");
     w.epic.findings = [deathloopAtEpic("2026-12-25", "2026-12-26")];
@@ -269,8 +362,10 @@ describe("when shops misbehave", () => {
     await w.pass("2026-12-08T10:00:00Z");
     expect(w.mail.to("owner")).toHaveLength(0);
     await w.pass("2026-12-10T11:00:00Z");
-    expect(w.mail.to("owner")).toHaveLength(1);
-    expect(w.mail.to("owner")[0].message.html).toContain("listed nothing");
+    const notices = w.mail.to("owner").map((letter) => letter.message.html);
+    expect(notices).toHaveLength(2);
+    expect(notices[0]).toContain("Epic Games Store answers, but has listed nothing");
+    expect(notices[1]).toContain("LootScraper answers, but has listed nothing");
   });
 
   it("does not flood the channel when a feed goes mad", async () => {

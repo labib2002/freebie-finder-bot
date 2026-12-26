@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { titleKey } from "../identity.ts";
+import { alike, titleKey } from "../identity.ts";
 import type { EpicPage, FetchContext } from "../types.ts";
 import { getJson } from "./http.ts";
 
@@ -38,8 +38,7 @@ export function parsePhoneList(list: z.infer<typeof phoneListAnswer>): PhonePage
 /** The pages of the game with this title, or of the one listed since that day under a longer or shorter title. */
 export function pagesOf(list: PhonePage[], key: string, since: string): EpicPage[] {
   const same = list.filter((page) => page.titleKey === key);
-  const alike = (page: PhonePage) => page.titleKey.startsWith(`${key}-`) || key.startsWith(`${page.titleKey}-`);
-  const pages = same.length ? same : list.filter((page) => page.listed >= since && alike(page));
+  const pages = same.length ? same : list.filter((page) => page.listed >= since && alike(page.titleKey, key));
   return PHONES.flatMap((platform) => {
     const page = pages.find((p) => p.platform === platform);
     return page ? [{ platform, slug: page.slug }] : [];

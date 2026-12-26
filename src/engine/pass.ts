@@ -1,7 +1,7 @@
 import { eq, lt, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { readState, writeState } from "../db/queries.ts";
-import { type Giveaway, type PassReport, type SourceReport, deliveries, passes, sessions, signIns, state } from "../db/schema.ts";
+import { type PassReport, type SourceReport, deliveries, passes, sessions, signIns, state } from "../db/schema.ts";
 import type { BotIdentity, Send } from "../outlets/types.ts";
 import { alertSubscribers, announceWorthy, correctMessages, sendRoundupIfDue } from "./announce.ts";
 import { DAY, HOUR, MINUTE, after, before } from "./clock.ts";
@@ -76,29 +76,28 @@ export async function runPass(trigger: string, deps: PassDeps): Promise<PassResu
     const ctx: FetchContext = { fetch: deps.fetch, now: startedAt };
     const { findings, upcoming, reports } = await collect(deps.sources, ctx);
     report.sources = reports;
-    const linked = await addStoreLinks(db, findings, ctx, { resolveLink: deps.resolveLink, sleep, late });
-    const itch = await confirmAtItch(db, linked, ctx, deps.askItch, { sleep, late });
+    const located = await addStoreLinks(db, findings, ctx, { resolveLink: deps.resolveLink, sleep, late });
+    const itch = await confirmAtItch(db, located, ctx, deps.askItch, { sleep, late });
     if (itch.report) reports.push(itch.report);
     const answering = new Set(reports.filter((r) => r.ok).map((r) => r.id));
     report.queued += await recordHealth(db, reports, startedAt);
     await saveUpcoming(db, upcoming, answering, startedAt);
 
-    const { opened, raised, moved, problems } = await record(db, mergeFindings(itch.findings), startedAt);
+    const { opened, raised, moved, linked, problems } = await record(db, mergeFindings(itch.findings), startedAt);
     const closed = await closeFinished(db, answering, startedAt, itch.over);
     report.checked = true;
     const rated = await rateNew(db, deps.lookup, startedAt, late);
     if (rated.error) report.notes.push(`ratings: ${rated.error}`);
     if (!late()) await rememberPast(db, deps.askPast, ctx).catch((error) => report.notes.push(`past giveaways: ${message(error)}`));
-    let phoneGames: Giveaway[] = [];
     try {
-      if (!late()) phoneGames = await findPhonePages(db, deps.askPhones, ctx);
+      if (!late()) linked.push(...(await findPhonePages(db, deps.askPhones, ctx)));
     } catch (error) {
       report.notes.push(`phone games: ${message(error)}`);
     }
 
     report.opened = opened.map((g) => g.title);
     report.ended = closed.map((g) => g.title);
-    report.queued += await correctMessages(db, { moved, linked: phoneGames, closed }, startedAt);
+    report.queued += await correctMessages(db, { moved, linked, closed }, startedAt);
     report.queued += await alertSubscribers(db, [...opened, ...raised, ...rated.raised], startedAt);
     if (problems.length) report.notes.push(`could not store ${problems.length} listings, first: ${problems[0]}`);
     report.queued += await reportUnusable(db, problems, startedAt);

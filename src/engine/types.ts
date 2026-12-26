@@ -39,6 +39,7 @@ export const SOURCE_IDS = [
   "prime",
   "itch",
   "egdata",
+  "lootscraper",
   "gamerpower",
 ] as const;
 export type SourceId = (typeof SOURCE_IDS)[number];
@@ -98,6 +99,8 @@ export interface Finding {
   via: string | null;
   /** Only for Epic, and only when every number in it can be ordered. */
   offers?: EpicOffer[];
+  /** Only for Epic's phone games. */
+  pages?: EpicPage[];
 }
 
 /** Announced by a store but not claimable yet. */

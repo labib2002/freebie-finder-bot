@@ -34,6 +34,7 @@ export const SOURCE_LABEL: Record<SourceId, string> = {
   prime: "Amazon Luna",
   itch: "itch.io",
   egdata: "egdata",
+  lootscraper: "LootScraper",
   gamerpower: "GamerPower",
 };
 
@@ -63,7 +64,7 @@ export function claimText({ store, via, device }: Place & { device: Device }): s
 export const epicOrder = (offers: EpicOffer[]) =>
   `https://store.epicgames.com/purchase?${offers.map(({ namespace, id }) => `offers=1-${namespace}-${id}`).join("&")}`;
 
-const epicPage = ({ slug }: EpicPage) => `https://store.epicgames.com/en-US/p/${slug}`;
+export const epicPage = ({ slug }: EpicPage) => `https://store.epicgames.com/en-US/p/${slug}`;
 
 /** For an order with several games. An iPhone edition would stop the whole order wherever Epic has no iPhone store. */
 export const orderedEdition = (offers: EpicOffer[] | null) => offers?.find((offer) => offer.platform !== "ios") ?? null;

@@ -174,16 +174,24 @@ async function conclude(db: Db, delivery: Delivery, outcome: SendOutcome, now: D
   await settle(db, delivery, { status: "pending", nextTryAt: after(now, wait), error: outcome.error });
 }
 
-/** Public messages about this giveaway that arrived and can still be edited. */
-export const editable = (db: Db, giveawayIds: number[]) =>
-  db
+/** Public messages about these giveaways that arrived, and personal ones where asked for. Of those, only Telegram's can be edited. */
+export function editable(db: Db, giveawayIds: number[], alsoPersonal: number[]) {
+  const chats = db
+    .select({ outlet: sql<string>`'sub:' || ${subscribers.id}` })
+    .from(subscribers)
+    .where(eq(subscribers.kind, "telegram"));
+  return db
     .select()
     .from(deliveries)
     .where(
       and(
         inArray(deliveries.giveawayId, giveawayIds),
-        inArray(deliveries.outlet, ["channel", "discord"]),
+        or(
+          inArray(deliveries.outlet, ["channel", "discord"]),
+          and(inArray(deliveries.giveawayId, alsoPersonal), inArray(deliveries.outlet, chats)),
+        ),
         eq(deliveries.kind, "new"),
         eq(deliveries.status, "sent"),
       ),
     );
+}

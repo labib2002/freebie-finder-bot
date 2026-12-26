@@ -2,7 +2,8 @@ import { z } from "zod";
 import { config } from "../../config.ts";
 import { SOURCE_LABEL } from "../../format.ts";
 import { titleKey } from "../identity.ts";
-import type { EpicOffer, FetchContext, Finding, Platform, Source } from "../types.ts";
+import type { FetchContext, Finding, Platform, Source } from "../types.ts";
+import { together, withoutPhone } from "./editions.ts";
 import { epicOffer, isStandIn } from "./epic.ts";
 import { getJson, unexpectedAnswer } from "./http.ts";
 
@@ -65,8 +66,6 @@ const platformsOf = (o: Offer): Platform[] => [
   ...new Set((o.tags ?? []).flatMap((tag) => (tag && (TAG_PLATFORMS[tag.id] ?? TAG_PLATFORMS[tag.name ?? ""])) || [])),
 ];
 
-const cleanTitle = (title: string) => title.trim().replace(/\s*(?:[-:]\s*|\(\s*|for\s+)(?:android|ios)\s*\)?$/i, "");
-
 /** When the full discount that makes it free ends. */
 function spanOf(o: Offer): { start: Date | null; end: Date | null } {
   const free = o.price?.appliedRules?.find((rule) => rule.discountSetting?.discountPercentage === 0);
@@ -90,7 +89,7 @@ function toFinding(o: Offer, picked: boolean, now: Date): Finding | null {
   const phone = platforms.find((p) => p === "android" || p === "ios");
   if (picked && !phone) return null;
   const order = epicOffer(o.namespace, o.id, phone ?? "windows");
-  const title = cleanTitle(o.title);
+  const title = withoutPhone(o.title);
   const price = o.price?.price?.originalPrice ?? 0;
   const description = o.description?.trim();
   return {
@@ -113,24 +112,6 @@ function toFinding(o: Offer, picked: boolean, now: Date): Finding | null {
     via: null,
     ...(order ? { offers: [order] } : {}),
   };
-}
-
-/** The Android and the iPhone edition are two offers, and one game. */
-function together(findings: Finding[]): Finding[] {
-  const games = new Map<string, Finding>();
-  for (const finding of findings) {
-    const known = games.get(finding.ref);
-    if (!known) games.set(finding.ref, finding);
-    else {
-      games.set(finding.ref, {
-        ...known,
-        platforms: [...new Set([...known.platforms, ...finding.platforms])],
-        offers: [...(known.offers ?? []), ...(finding.offers ?? [])] satisfies EpicOffer[],
-        endsAt: known.endsAt! < finding.endsAt! ? known.endsAt : finding.endsAt,
-      });
-    }
-  }
-  return [...games.values()];
 }
 
 export function parseEgdata(phones: EgdataAnswer, discounted: EgdataAnswer, now: Date): Finding[] {

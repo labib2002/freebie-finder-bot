@@ -13,6 +13,7 @@ const FAILED_IN_A_ROW = 3;
 const NEVER_QUIET: Partial<Record<SourceId, number>> = {
   epic: 9 * DAY,
   egdata: 9 * DAY,
+  lootscraper: 9 * DAY,
   gamerpower: 2 * DAY,
 };
 
