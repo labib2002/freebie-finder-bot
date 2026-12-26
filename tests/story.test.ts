@@ -302,6 +302,30 @@ describe("the life of a giveaway", () => {
     expect((await store.db.select().from(giveaways))[0].offers![0]).toEqual({ ...windows, id: "deluxe" });
   });
 
+  it("asks for the countries again after some hours, because Epic can add some", async () => {
+    const w = world("2026-12-25T16:05:00Z");
+    const windows = { namespace: "ns", id: "loop", platform: "windows" } as const;
+    let asked = 0;
+    let answer: string[] | null = ["RU", "SA"];
+    w.deps.askCountries = async () => {
+      asked++;
+      return answer;
+    };
+    w.epic.findings = [{ ...deathloopAtEpic("2026-12-25", "2026-12-27"), offers: [windows] }];
+    const closed = async () => (await store.db.select().from(giveaways))[0].offers![0].notIn;
+    await w.pass();
+    answer = null;
+    await w.pass("2026-12-25T21:50:00Z");
+    expect(asked).toBe(1);
+    await w.pass("2026-12-25T22:20:00Z");
+    expect(asked).toBe(2);
+    expect(await closed()).toEqual(["RU", "SA"]);
+    answer = ["RU"];
+    await w.pass("2026-12-26T04:35:00Z");
+    expect(asked).toBe(3);
+    expect(await closed()).toEqual(["RU"]);
+  });
+
   it("tells where a game is not available, also in a corrected message", async () => {
     const w = world("2026-12-25T16:05:00Z");
     const windows = { namespace: "ns", id: "loop", platform: "windows" } as const;

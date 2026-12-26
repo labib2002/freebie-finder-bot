@@ -1,6 +1,8 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
+import { readState, writeState } from "../db/queries.ts";
 import { type Giveaway, giveaways } from "../db/schema.ts";
+import { HOUR, before } from "./clock.ts";
 import { storeLink } from "./identity.ts";
 import { onePerEdition } from "./merge.ts";
 import type { EpicOffer, FetchContext } from "./types.ts";
@@ -20,6 +22,7 @@ export type AskOrder = (ctx: FetchContext, question: OrderQuestion) => Promise<E
 export type AskCountries = (ctx: FetchContext, offerId: string) => Promise<string[] | null>;
 
 const PER_PASS = 12;
+const COUNTRIES_KEPT_FOR = 6 * HOUR;
 
 const liveAtEpic = (db: Db) =>
   db
@@ -60,18 +63,21 @@ export async function findOrders(db: Db, ask: AskOrder, ctx: FetchContext): Prom
 
 /**
  * Epic does not sell every game everywhere, and refuses a whole order when the buyer's country cannot have one game in it.
- * Asked once for each order number.
+ * A new order number is asked about at once. All are asked again after some hours, because Epic can add countries.
  */
 export async function findCountries(db: Db, ask: AskCountries, ctx: FetchContext): Promise<void> {
+  const askedAt = await readState<string>(db, "countries");
+  const again = !askedAt || new Date(askedAt) <= before(ctx.now, COUNTRIES_KEPT_FOR);
   const live = await liveAtEpic(db);
-  const asked = live.flatMap((g) => (g.offers ?? []).filter((offer) => !offer.notIn).map(({ id }) => ({ g, id }))).slice(0, PER_PASS);
+  const asked = live.flatMap((g) => (g.offers ?? []).filter((offer) => again || !offer.notIn).map(({ id }) => ({ g, id }))).slice(0, PER_PASS);
   const answers = await Promise.allSettled(asked.map(({ id }) => ask(ctx, id)));
 
   const known = new Map(answers.flatMap((answer, i) => (answer.status === "fulfilled" && answer.value ? [[asked[i].id, answer.value]] : [])));
   for (const g of new Set(asked.filter(({ id }) => known.has(id)).map((one) => one.g))) {
-    const offers = g.offers!.map((offer) => ({ ...offer, notIn: offer.notIn ?? known.get(offer.id) }));
+    const offers = g.offers!.map((offer) => ({ ...offer, notIn: known.get(offer.id) ?? offer.notIn }));
     await db.update(giveaways).set({ offers }).where(eq(giveaways.id, g.id));
   }
   const failure = answers.find((answer) => answer.status === "rejected");
   if (failure) throw failure.reason;
+  if (again) await writeState(db, "countries", ctx.now.toISOString(), ctx.now);
 }

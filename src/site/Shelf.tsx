@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 import { STORES, type Store } from "../engine/types.ts";
 import { STORE_LABEL, countryName, placeText, price } from "../format.ts";
 import { Artwork } from "./Artwork.tsx";
@@ -21,6 +22,8 @@ import { Stamp, YoursNote, ownedLine, useStanding } from "./Yours.tsx";
 const SORTS = { best: "Best first", ending: "Ending soon", newest: "Newest" } as const;
 type Sort = keyof typeof SORTS;
 const SMALL_PREVIEW = 8;
+/** By then we know the visitor's country and what they have. */
+const SETTLED = 1200;
 
 function subscribe(listener: () => void) {
   window.addEventListener("popstate", listener);
@@ -239,6 +242,18 @@ export function Shelf({ items, prime = [] }: { items: Item[]; prime?: Item[] }) 
   // One switch on the page is enough. It belongs to the best Epic game that can still be claimed.
   const lead = [...big, ...good].find((item) => companions(linesOf(item, epic, mine, country, now), item) > 0);
   const othersFor = (item: Item) => (item === lead ? epic : undefined);
+
+  // Our messages link to "#epic", where games can be left out of the order. With only small ones left, that is on the page of a game.
+  const router = useRouter();
+  const toTheOrder = useEffectEvent(() => {
+    const item = lead ? undefined : small.find((game) => companions(linesOf(game, epic, mine, country, now), game) > 0);
+    if (item) router.replace(`/g/${item.slug}#epic`);
+  });
+  useEffect(() => {
+    if (window.location.hash !== "#epic") return;
+    const timer = setTimeout(() => toTheOrder(), SETTLED);
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-12 sm:gap-16">
