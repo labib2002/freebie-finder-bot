@@ -4,7 +4,7 @@ import { type Giveaway, type NewGiveaway, deliveries, giveawayKeys, giveaways } 
 import { reach } from "../format.ts";
 import { DAY, HOUR } from "./clock.ts";
 import { storeLink, titleKey } from "./identity.ts";
-import { type Merged, onePerEdition } from "./merge.ts";
+import { type Merged, onePerEdition, sameOffers } from "./merge.ts";
 import { TIERS, type SourceId } from "./types.ts";
 import { ratingOf, tierOf } from "./verdict.ts";
 
@@ -90,7 +90,7 @@ function refreshed(current: Giveaway, item: Merged, now: Date): Partial<NewGivea
     titleKey: item.official ? titleKey(item.title) : current.titleKey,
     platforms: union(current.platforms, item.platforms),
     url: item.official || linkQuality(item.url) > linkQuality(current.url) ? item.url : current.url,
-    offers: onePerEdition([...(item.offers ?? []), ...(current.offers ?? [])]),
+    offers: sameOffers(item.offers ?? [], current.offers ?? []),
     pages: onePerEdition([...(item.pages ?? []), ...(current.pages ?? [])]),
     official,
     sources: union(current.sources, item.sources),

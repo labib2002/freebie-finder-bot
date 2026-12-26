@@ -66,13 +66,27 @@ export const epicOrder = (offers: EpicOffer[]) =>
 
 export const epicPage = ({ slug }: EpicPage) => `https://store.epicgames.com/en-US/p/${slug}`;
 
-/** For an order with several games. An iPhone edition would stop the whole order wherever Epic has no iPhone store. */
-export const orderedEdition = (offers: EpicOffer[] | null) => offers?.find((offer) => offer.platform !== "ios") ?? null;
+/** Also true while the country is not known, or nobody has looked. */
+export const soldIn = ({ notIn }: EpicOffer, country: string | null) => country === null || !notIn?.includes(country);
 
-/** One order for all of them. Null when there are not at least two to put into it. */
-export function orderTogether(games: { offers: EpicOffer[] | null }[]): { url: string; count: number } | null {
-  const offers = games.flatMap((g) => orderedEdition(g.offers) ?? []);
-  return offers.length > 1 ? { url: epicOrder(offers), count: offers.length } : null;
+/** For an order with several games. An iPhone edition would stop the whole order wherever Epic has no iPhone store. */
+export const orderedEdition = (offers: EpicOffer[] | null, country: string | null = null) =>
+  offers?.find((offer) => offer.platform !== "ios" && soldIn(offer, country)) ?? null;
+
+/** Where Epic sells none of the editions. */
+export const closedIn = (offers: EpicOffer[] | null): string[] =>
+  (offers?.[0]?.notIn ?? []).filter((country) => offers!.every((offer) => offer.notIn?.includes(country)));
+
+const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
+export const countryName = (code: string) => countryNames.of(code) ?? code;
+
+export const joinWords = (words: string[]) =>
+  words.length < 3 ? words.join(" and ") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+
+/** "Brazil, Russia and Saudi Arabia", or the first few of them "and 40 more countries". */
+export function countriesText(codes: string[], most: number): string {
+  const names = codes.map(countryName).sort((a, b) => a.localeCompare(b));
+  return names.length <= most + 1 ? joinWords(names) : `${names.slice(0, most).join(", ")} and ${names.length - most} more countries`;
 }
 
 export interface Link {

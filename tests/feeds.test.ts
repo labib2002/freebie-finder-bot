@@ -1,6 +1,9 @@
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { GET as giveawaysJson } from "../src/app/api/giveaways/route.ts";
+import { GET as where } from "../src/app/api/where/route.ts";
 import { GET as calendar } from "../src/app/calendar.ics/route.ts";
+import { GET as orderLink } from "../src/app/epic/route.ts";
 import { GET as feed } from "../src/app/feed.xml/route.ts";
 import { config } from "../src/config.ts";
 import { writeState } from "../src/db/queries.ts";
@@ -80,6 +83,63 @@ beforeEach(async () => {
     ],
     new Date(),
   );
+});
+
+describe("the order button in messages", () => {
+  const from = (country: string | null, cookie?: string) =>
+    ({ ...(country ? { "x-vercel-ip-country": country } : {}), ...(cookie ? { cookie } : {}) }) as Record<string, string>;
+  const open = async (query: string, headers: Record<string, string> = {}) => {
+    const response = await orderLink(new Request(`https://site.test/epic${query}`, { headers }));
+    expect(response.status).toBe(302);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    return response.headers.get("location");
+  };
+  const checkout = (...offers: EpicOffer[]) =>
+    `https://store.epicgames.com/purchase?${offers.map((o) => `offers=1-${o.namespace}-${o.id}`).join("&")}`;
+  const site = `${config.appUrl}/?store=epic#epic`;
+  const SAUDI: EpicOffer = { ...PC, id: "d".repeat(32), notIn: ["RU", "SA"] };
+  let q: string;
+
+  beforeEach(async () => {
+    const rows = await test.db
+      .insert(giveaways)
+      .values([
+        game("deathloop", { offers: [PC] }),
+        game("courier", { offers: [SAUDI] }),
+        game("calico", { device: "mobile", offers: [IPHONE, ANDROID] }),
+        game("over", { offers: [{ ...PC, id: "over" }], endsAt: soon(-1) }),
+        game("closed", { offers: [{ ...PC, id: "closed" }], endedAt: soon(-1) }),
+        game("elsewhere", { store: "gog", offers: [{ ...PC, id: "gog" }] }),
+      ])
+      .returning({ id: giveaways.id });
+    q = `?g=${rows.map((row) => row.id).join(".")}`;
+  });
+
+  it("puts what is still free into one order", async () => {
+    expect(await open(q)).toBe(checkout(PC, SAUDI, ANDROID));
+    expect(await open(q, from("EG"))).toBe(checkout(PC, SAUDI, ANDROID));
+  });
+
+  it("leaves out what Epic does not sell in the reader's country, or in the one they chose", async () => {
+    expect(await open(q, from("SA"))).toBe(checkout(PC, ANDROID));
+    expect(await open(q, from("SA", "a=1; country=EG; b=2"))).toBe(checkout(PC, SAUDI, ANDROID));
+    expect(await open(q, from("EG", "country=RU"))).toBe(checkout(PC, ANDROID));
+  });
+
+  it("leads to the site when nothing is left to order", async () => {
+    for (const query of ["", "?g=", "?g=999999", "?g=abc.1e3.-4", `?g=${"9".repeat(30)}`]) expect(await open(query)).toBe(site);
+    const [courier] = await test.db.select().from(giveaways).where(eq(giveaways.slug, "courier"));
+    expect(await open(`?g=${courier.id}`, from("SA"))).toBe(site);
+    expect(await open(`?g=${courier.id}.${courier.id}`, from("EG"))).toBe(checkout(SAUDI));
+  });
+
+  it("tells the site which country it sees, and believes only two letters", async () => {
+    const seen = async (headers: Record<string, string>) => (await where(new Request("https://site.test/api/where", { headers })).json()).country;
+    expect(await seen(from("SA"))).toBe("SA");
+    expect(await seen(from("SA", "country=EG"))).toBe("EG");
+    expect(await seen(from(null, "mycountry=EG; country=<b>"))).toBeNull();
+    expect(await seen(from("sa1"))).toBeNull();
+  });
 });
 
 describe("rss", () => {

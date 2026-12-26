@@ -80,6 +80,44 @@ describe("the life of a giveaway", () => {
     expect(w.mail.to("channel")[0].message.html).toContain("It was also free in June 2025, so you may already have it.");
   });
 
+  it("looks in the records of every shop, and asks each of them only once", async () => {
+    const w = world("2026-12-25T16:05:00Z");
+    const asked: string[] = [];
+    let down = "prime";
+    w.deps.askPast = async (_ctx, id) => {
+      asked.push(id);
+      if (id === down) throw new Error(`${id} answered 503`);
+      if (id === "epic") return new Map([["deathloop", [{ from: "2025-06-05", to: "2025-06-12" }]]]);
+      if (id === "prime") return new Map([["deathloop", [{ from: "2023-12-07", to: "2024-01-10" }]], ["unrailed", [{ from: "2026-12-22", to: "2027-01-25" }]]]);
+      return new Map();
+    };
+    const unrailed = finding({ source: "prime", store: "prime", title: "Unrailed!", url: "https://luna.amazon.com/claims", startsAt: at("2026-12-22T00:00:00Z") });
+    w.epic.findings = [deathloopAtEpic("2026-12-25", "2026-12-26")];
+    w.prime.findings = [unrailed];
+    w.gamerpower.findings = [rulebound];
+    const first = await w.pass();
+    expect(first.report.notes).toEqual(["past giveaways: prime answered 503"]);
+    expect(asked.sort()).toEqual(["epic", "epic-phones", "gog", "prime", "steam"]);
+    const known = async () => Object.fromEntries((await store.db.select().from(giveaways)).map((g) => [g.titleKey, g.earlier]));
+    expect(await known()).toEqual({ deathloop: [{ from: "2025-06-05", to: "2025-06-12" }], rulebound: [], unrailed: null });
+
+    down = "";
+    asked.length = 0;
+    await w.pass("2026-12-25T16:20:00Z");
+    expect(asked).toEqual(["prime"]);
+    expect((await known()).unrailed).toEqual([]);
+
+    asked.length = 0;
+    w.gamerpower.findings.push(finding({ store: "steam", title: "Deathloop", url: "https://store.steampowered.com/app/1252330" }));
+    await w.pass("2026-12-25T16:35:00Z");
+    expect(asked).toEqual([]);
+    const [steam] = await store.db.select().from(giveaways).where(eq(giveaways.store, "steam"));
+    expect(steam).toMatchObject({
+      earlier: [{ from: "2025-06-05", to: "2025-06-12", store: "epic" }, { from: "2023-12-07", to: "2024-01-10", store: "prime" }],
+      freeBeforeAt: null,
+    });
+  });
+
   it("posts all the same when the list of past giveaways does not answer", async () => {
     const w = world("2026-12-25T16:05:00Z");
     w.deps.askPast = async () => {
@@ -227,6 +265,53 @@ describe("the life of a giveaway", () => {
         more: [{ text: "Claim for iPhone", url: checkout("ios") }, { text: "Claim both", url: checkout("android", "ios") }, { text: "Store page" }],
       });
     }
+  });
+
+  it("finds out once where Epic does not sell a game, and keeps it", async () => {
+    const w = world("2026-12-25T16:05:00Z");
+    const windows = { namespace: "ns", id: "loop", platform: "windows" } as const;
+    const asked: string[] = [];
+    let down = true;
+    w.deps.askCountries = async (_ctx, id) => {
+      asked.push(id);
+      if (down) throw new Error("api.egdata.app answered 503");
+      return id === "loop" ? ["RU"] : null;
+    };
+    w.epic.findings = [{ ...deathloopAtEpic("2026-12-25", "2026-12-26"), offers: [windows] }];
+    const first = await w.pass();
+    expect(first).toMatchObject({ ok: true, report: { notes: ["countries: api.egdata.app answered 503"] } });
+    expect(w.mail.to("channel")[0].message.html).not.toContain("Not available");
+
+    down = false;
+    await w.pass("2026-12-25T16:20:00Z");
+    await w.pass("2026-12-25T16:35:00Z");
+    expect(asked).toEqual(["loop", "loop"]);
+    const [g] = await store.db.select().from(giveaways);
+    expect(g.offers).toEqual([{ ...windows, notIn: ["RU"] }]);
+    expect(w.mail.to("channel")).toHaveLength(1);
+
+    // The first message is corrected for the new deadline, and tells the country as well.
+    w.epic.findings = [{ ...deathloopAtEpic("2026-12-25", "2026-12-27"), offers: [windows, { ...windows, id: "phone", platform: "android" }] }];
+    await w.pass("2026-12-25T16:50:00Z");
+    expect(asked).toEqual(["loop", "loop", "phone"]);
+    expect((await store.db.select().from(giveaways))[0].offers).toEqual([{ ...windows, notIn: ["RU"] }, { ...windows, id: "phone", platform: "android" }]);
+
+    // Another edition takes the place of the first one, so its countries are not the same any more.
+    w.epic.findings = [{ ...deathloopAtEpic("2026-12-25", "2026-12-28"), offers: [{ ...windows, id: "deluxe" }] }];
+    await w.pass("2026-12-25T17:05:00Z");
+    expect((await store.db.select().from(giveaways))[0].offers![0]).toEqual({ ...windows, id: "deluxe" });
+  });
+
+  it("tells where a game is not available, also in a corrected message", async () => {
+    const w = world("2026-12-25T16:05:00Z");
+    const windows = { namespace: "ns", id: "loop", platform: "windows" } as const;
+    w.deps.askCountries = async () => ["SA", "RU"];
+    w.epic.findings = [{ ...deathloopAtEpic("2026-12-25", "2026-12-26"), offers: [windows] }];
+    await w.pass();
+    expect(w.mail.to("channel")[0].message.html).toContain("Not available in Russia and Saudi Arabia.");
+    w.epic.findings = [{ ...deathloopAtEpic("2026-12-25", "2026-12-27"), offers: [windows] }];
+    await w.pass("2026-12-25T16:20:00Z");
+    expect(w.mail.to("channel")[1].message).toMatchObject({ editMessageId: expect.any(String), html: expect.stringContaining("Not available in Russia and Saudi Arabia.") });
   });
 
   it("opens Epic's checkout from the first message on, also for a giveaway that only GamerPower lists", async () => {

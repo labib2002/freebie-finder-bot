@@ -57,6 +57,8 @@ export interface EpicOffer {
   namespace: string;
   id: string;
   platform: "windows" | "android" | "ios";
+  /** Two-letter codes of the countries where Epic does not sell it. Missing until somebody has looked. */
+  notIn?: string[];
 }
 
 /** Epic's own page for one phone edition. Any browser can claim it there. */
@@ -69,6 +71,9 @@ export interface EpicPage {
 export interface Span {
   from: string;
   to: string;
+  /** Only when it was in another shop, or for another device, than the giveaway it belongs to. */
+  store?: Store;
+  device?: Device;
 }
 
 /** What one source says about one giveaway that can be claimed now. */

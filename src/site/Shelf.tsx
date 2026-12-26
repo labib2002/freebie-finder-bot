@@ -3,16 +3,18 @@
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { STORES, type Store } from "../engine/types.ts";
-import { STORE_LABEL, placeText, price } from "../format.ts";
+import { STORE_LABEL, countryName, placeText, price } from "../format.ts";
 import { Artwork } from "./Artwork.tsx";
 import { Barcode } from "./Barcode.tsx";
-import { Claim, ClaimBlock, TimeLeft } from "./Claim.tsx";
+import { Claim, TimeLeft } from "./Claim.tsx";
+import { ClaimBlock } from "./ClaimBlock.tsx";
 import { useClock } from "./Clock.tsx";
-import { EpicOrder } from "./EpicOrder.tsx";
 import { Box, HaveBox } from "./Have.tsx";
 import { Joined, Label, ratingText } from "./Label.tsx";
+import { useClosed, useCountry } from "./country.ts";
 import type { Item } from "./item.ts";
 import { hideMine, useMine } from "./mine.ts";
+import { companions, linesOf } from "./order-lines.ts";
 import { type Mine, standing } from "./owned.ts";
 import { Stamp, YoursNote, ownedLine, useStanding } from "./Yours.tsx";
 
@@ -114,7 +116,7 @@ function Shelved({ item, eager, sizes }: { item: Item; eager?: boolean; sizes: s
   );
 }
 
-function Hero({ item }: { item: Item }) {
+function Hero({ item, others }: { item: Item; others?: Item[] }) {
   return (
     <article className="grid items-start gap-x-8 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <div>
@@ -126,13 +128,13 @@ function Hero({ item }: { item: Item }) {
       <div className="mx-2 md:mx-0">
         <Label item={item} size="xl" />
         <YoursNote item={item} className="mt-3" />
-        <ClaimBlock item={item} size="hero" className="mt-3" />
+        <ClaimBlock item={item} size="hero" others={others} className="mt-3" />
       </div>
     </article>
   );
 }
 
-function Card({ item, size = "md" }: { item: Item; size?: "lg" | "md" }) {
+function Card({ item, others, size = "md" }: { item: Item; others?: Item[]; size?: "lg" | "md" }) {
   return (
     <li className="flex flex-col">
       <Shelved
@@ -142,7 +144,7 @@ function Card({ item, size = "md" }: { item: Item; size?: "lg" | "md" }) {
       <div className="mx-2 flex flex-1 flex-col">
         <Label item={item} size={size} />
         <YoursNote item={item} className="mt-2.5" />
-        <ClaimBlock item={item} className="mt-2.5" />
+        <ClaimBlock item={item} others={others} className="mt-2.5" />
       </div>
     </li>
   );
@@ -152,7 +154,8 @@ function Card({ item, size = "md" }: { item: Item; size?: "lg" | "md" }) {
 export function Row({ item }: { item: Item }) {
   const s = useStanding(item);
   const { now } = useClock();
-  const line = ownedLine(s, now);
+  const closed = useClosed(item);
+  const line = ownedLine(s, now) ?? (closed && `Not available in ${countryName(closed)}`);
   const mine = s.kind === "here";
   const prime = item.store === "prime";
   const place = prime ? (item.via ? `Plays on ${item.via}` : "Amazon Games app") : placeText(item);
@@ -230,6 +233,12 @@ export function Shelf({ items, prime = [] }: { items: Item[]; prime?: Item[] }) 
   const perStore = (s: Store) => items.filter((item) => item.store === s).length;
   const owned = [...items, ...prime].filter((item) => isMine(mine, item)).length;
   const first = big.length ? "big" : good.length ? "good" : "small";
+  const country = useCountry();
+  const { now } = useClock();
+  const epic = items.filter((item) => item.store === "epic");
+  // One switch on the page is enough. It belongs to the best Epic game that can still be claimed.
+  const lead = [...big, ...good].find((item) => companions(linesOf(item, epic, mine, country, now), item) > 0);
+  const othersFor = (item: Item) => (item === lead ? epic : undefined);
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-12 sm:gap-16">
@@ -276,8 +285,6 @@ export function Shelf({ items, prime = [] }: { items: Item[]; prime?: Item[] }) 
         </div>
       </div>
 
-      {store === null || store === "epic" ? <EpicOrder items={shown} /> : null}
-
       {chosen.length > 0 && shown.length === 0 ? (
         <p className="text-lg text-muted">You have every game shown here. Turn off "Hide what I have" to see them again.</p>
       ) : null}
@@ -285,11 +292,11 @@ export function Shelf({ items, prime = [] }: { items: Item[]; prime?: Item[] }) 
       {big.length > 0 ? (
         <section aria-labelledby="big">
           <SectionHead id="big" title="Big games" n={big.length} how={HOW.big} first={first === "big"} />
-          <Hero item={big[0]} />
+          <Hero item={big[0]} others={othersFor(big[0])} />
           {big.length > 1 ? (
             <ul className="mt-10 grid gap-x-6 gap-y-10 md:grid-cols-2">
               {big.slice(1).map((item) => (
-                <Card key={item.slug} item={item} size="lg" />
+                <Card key={item.slug} item={item} others={othersFor(item)} size="lg" />
               ))}
             </ul>
           ) : null}
@@ -301,7 +308,7 @@ export function Shelf({ items, prime = [] }: { items: Item[]; prime?: Item[] }) 
           <SectionHead id="good" title="Worth claiming" n={good.length} how={HOW.good} first={first === "good"} />
           <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {good.map((item) => (
-              <Card key={item.slug} item={item} />
+              <Card key={item.slug} item={item} others={othersFor(item)} />
             ))}
           </ul>
         </section>

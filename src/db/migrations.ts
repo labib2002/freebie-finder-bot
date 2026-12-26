@@ -170,4 +170,10 @@ alter table subscribers add column person_id integer references people (id) on d
     id: "0003_phone_pages",
     sql: `alter table giveaways add column pages jsonb;`,
   },
+  {
+    id: "0004_shop_records",
+    sql: `
+-- There are records for more shops now, so the games on the list are looked up again.
+update giveaways set earlier = null where ended_at is null;`,
+  },
 ];

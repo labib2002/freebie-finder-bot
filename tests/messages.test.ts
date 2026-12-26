@@ -106,6 +106,18 @@ describe("announcement", () => {
     });
   });
 
+  it("names the countries that cannot have it, unless there are too many", () => {
+    const html = (...notIn: string[][]) => announcement(giveaway({ offers: notIn.map((codes, i) => ({ ...windows, id: String(i), notIn: codes })) }), now).html;
+    expect(html(["RU"])).toContain("\nNot available in Russia.");
+    expect(html(["TW", "SA", "BA"])).toContain("\nNot available in Bosnia &amp; Herzegovina, Saudi Arabia and Taiwan.");
+    expect(html(["DE", "FR", "IT", "ES", "PT", "NL", "BE", "AT", "FI", "EE"])).toContain(
+      "\nNot available in Austria, Belgium, Estonia, Finland, France, Germany, Italy, Netherlands and 2 more countries.",
+    );
+    expect(html([])).not.toContain("Not available");
+    expect(html(["RU", "SA"], ["SA"])).toContain("\nNot available in Saudi Arabia.");
+    expect(announcement(giveaway({ offers: [windows, { ...android, notIn: ["SA"] }] }), now).html).not.toContain("Not available");
+  });
+
   it("leaves out what is unknown", () => {
     const message = announcement(giveaway({ priceCents: null, ratingPercent: null, ratingCount: null, imageUrl: null }), now);
     expect(message.html).toBe(
@@ -281,12 +293,19 @@ describe("roundup", () => {
 
   it("puts the day's Epic games into one order, without the iPhone edition that would stop it", () => {
     const quiet = { fresh: [], closing: [], upcoming: [], liveCount: 2 };
-    const message = roundup({ ...quiet, epic: [giveaway({ offers: [windows] }), calico()] }, now)!;
-    expect(message.button).toEqual({ text: "Claim all 2 on Epic Games", url: order(windows, android) });
-    expect(message.html).toContain("<b>Epic Games</b>\nOne order claims all 2 new games.");
-    expect(message.html).toContain(`<a href="${config.appUrl}/#epic">leave that one out</a>`);
+    const message = roundup({ ...quiet, epic: [giveaway({ offers: [windows] }), calico([ios]), calico()] }, now)!;
+    expect(message.button).toEqual({ text: "Claim all 2 on Epic Games", url: `${config.appUrl}/epic?g=1.2` });
+    expect(message.html).toContain("<b>Epic Games</b>\nOne order claims all 2 new games. Epic refuses the order if you already have one of them.");
+    expect(message.html).toContain(`<a href="${config.appUrl}/?store=epic#epic">leave that one out</a>`);
     expect(balanced(message.html)).toBe(true);
     expect(roundup({ ...quiet, epic: [giveaway({ offers: [windows] }), calico([ios]), calico(null)] }, now)).toBeNull();
+  });
+
+  it("says that the order leaves out what a country cannot have, when there is such a game", () => {
+    const epic = [giveaway({ offers: [{ ...windows, notIn: ["RU"] }] }), calico()];
+    const { html } = roundup({ fresh: [], closing: [], upcoming: [], liveCount: 2, epic }, now)!;
+    expect(html).toContain("all 2 new games. What Epic does not offer in your country stays out by itself. Epic refuses");
+    expect(epicNow(epic, now).html).toContain("What Epic does not offer in your country stays out by itself.");
   });
 
   it("shows at most fifteen lines per group", () => {
@@ -340,7 +359,8 @@ describe("other messages", () => {
 
   it("offers one order for Epic when there is more than one game to put into it", () => {
     const both = epicNow([giveaway({ offers: [windows] }), calico()], now);
-    expect(both.button).toEqual({ text: "Claim all 2 at once", url: order(windows, android) });
+    expect(both.button).toEqual({ text: "Claim all 2 at once", url: `${config.appUrl}/epic?g=1.2` });
+    expect(both.html).not.toContain("country");
     expect(both.html).toContain(`<a href="${order(windows).replace("&", "&amp;")}">DEATHLOOP</a> normally $59.99, ends tomorrow at 18:00`);
     expect(both.html).toContain("Epic refuses the whole order");
     const one = epicNow([giveaway({ offers: [windows] })], now);

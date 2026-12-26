@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { OrderQuestion } from "../src/engine/orders.ts";
-import { askOrder, egdataAnswer, egdataOffer, orderFor, parseEgdata } from "../src/engine/sources/egdata.ts";
+import { askOrder, countriesWithout, countryReader, egdataAnswer, egdataOffer, egdataRegions, orderFor, parseEgdata } from "../src/engine/sources/egdata.ts";
 import { parseEpicPast } from "../src/engine/sources/epic-past.ts";
 import { pagesOf, parsePhoneList } from "../src/engine/sources/epic-phones.ts";
 import { epic, epicAnswer, offerOnPage, parseEpic } from "../src/engine/sources/epic.ts";
@@ -12,6 +12,7 @@ import { getJson, getText } from "../src/engine/sources/http.ts";
 import { resolveLink } from "../src/engine/sources/links.ts";
 import { lootscraper, parsePhoneFeed } from "../src/engine/sources/lootscraper.ts";
 import { parsePrimeArticle, prime, splitPrime } from "../src/engine/sources/prime.ts";
+import { askShopPast, parseShopPast, pastOf } from "../src/engine/sources/shop-past.ts";
 import { sources } from "../src/engine/sources/index.ts";
 import { steamFacts, steamFactsFrom, steamTagNames } from "../src/engine/sources/steam-facts.ts";
 import {
@@ -321,6 +322,35 @@ describe("egdata", () => {
   });
 });
 
+describe("where Epic sells a game", () => {
+  const courier = "3e31f8e773434720b77f71b084910cc3";
+  const regions = { match: "/v1/regions", body: fixture("egdata-regions.json") };
+  const prices = { match: `/v1/offers/${courier}/regional-price`, body: fixture("egdata-regional-price.json") };
+
+  it("names the countries that cannot have it, and reads the regions only once", async () => {
+    const ctx = fakeContext([regions, prices]);
+    const ask = countryReader();
+    expect(await ask(ctx, courier)).toEqual(["ID", "KR", "RU", "SA", "TW"]);
+    expect(await ask(ctx, "never-heard-of")).toBeNull();
+    expect(ctx.calls.filter((url) => url.includes("/v1/regions"))).toHaveLength(1);
+  });
+
+  it("does not call a game closed while its prices are still being read", () => {
+    const { data } = egdataRegions.parse(json("egdata-regions.json"));
+    const priced = (names: string[]) => Object.fromEntries(names.map((name) => [name, {}]));
+    const all = Object.keys(data);
+    expect(countriesWithout(data, priced(all))).toEqual([]);
+    expect(countriesWithout(data, priced(all.filter((name) => name !== "SA")))).toEqual(["SA"]);
+    expect(countriesWithout(data, priced(all.slice(0, 5)))).toBeNull();
+    expect(countriesWithout(data, {})).toBeNull();
+  });
+
+  it("fails loudly when the answer is not the one we know", async () => {
+    await expect(countryReader()(fakeContext([{ ...regions, status: 401 }]), courier)).rejects.toThrow("api.egdata.app answered 401");
+    await expect(countryReader()(fakeContext([{ ...regions, body: '{"data":{}}' }]), courier)).rejects.toThrow("no regions");
+  });
+});
+
 describe("past giveaways", () => {
   it("knows each earlier span once, newest first, and forgets the mystery names", () => {
     const row = (title: string, from: string, to: string) => ({ title, startDate: `${from}T15:00:00.000Z`, endDate: `${to}T15:00:00.000Z` });
@@ -335,6 +365,36 @@ describe("past giveaways", () => {
     expect([...past]).toEqual([
       ["deathloop", [{ from: "2026-12-25", to: "2026-12-26" }, { from: "2025-06-05", to: "2025-06-12" }]],
     ]);
+  });
+
+  it("joins spans that touch, because the end was only moved", () => {
+    const row = (from: string, to: string) => ({ title: "FlatOut", from, to });
+    expect([...pastOf([row("2024-03-10", "2024-03-12"), row("2024-03-01", "2024-03-08"), row("2024-03-08", "2024-03-09"), row("2024-03-02", "2024-03-03")])]).toEqual([
+      ["flatout", [{ from: "2024-03-10", to: "2024-03-12" }, { from: "2024-03-01", to: "2024-03-09" }]],
+    ]);
+    expect(pastOf([{ title: "™", from: "2024-03-01", to: "2024-03-02" }]).size).toBe(0);
+  });
+
+  it("reads LootScraper's page for a shop, without the entry whose end was never noticed", async () => {
+    const page = fixture("lootscraper-gog-all.html");
+    expect(page).toContain("STASIS");
+    const past = await askShopPast(fakeContext([{ match: "/lootscraper_gog_game_all.html", body: page }]), "gog");
+    expect(past.get("state-of-mind")).toEqual([{ from: "2026-09-07", to: "2026-09-10" }]);
+    expect(past.has("stasis")).toBe(false);
+    expect(past.size).toBeGreaterThan(100);
+    expect(() => parseShopPast(page.slice(0, 2000))).toThrow("feed.eikowagenknecht.com sent an unexpected answer (only 6 past giveaways)");
+  });
+
+  it("puts both phone editions into one record", async () => {
+    const page = (title: string, from: string) =>
+      Array.from({ length: 50 }, (_, i) => [i ? `Other ${i}` : title, i ? "2025-03-01" : from])
+        .map(([name, day]) => `<h2 class="x">\n<span class="font-bold">${name}</span>\n<span class="text-sm">Valid from ${day} to 2025-04-01</span>\n</h2>`)
+        .join("");
+    const ctx = fakeContext([
+      { match: "epic_game_android_all", body: page("Tom &amp; Jerry&#x27;s Day (Android)", "2025-03-05") },
+      { match: "epic_game_ios_all", body: page("Tom &amp; Jerry&#x27;s Day (iOS)", "2025-03-03") },
+    ]);
+    expect((await askShopPast(ctx, "epic-phones")).get("tom-and-jerrys-day")).toEqual([{ from: "2025-03-03", to: "2025-04-01" }]);
   });
 });
 

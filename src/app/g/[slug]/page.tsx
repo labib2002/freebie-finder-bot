@@ -3,15 +3,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { database } from "../../../db/client.ts";
-import { getGiveaway } from "../../../db/queries.ts";
-import { PLATFORM_LABEL, SOURCE_LABEL, onStore, placeText, price } from "../../../format.ts";
+import { getEpicOrder, getGiveaway } from "../../../db/queries.ts";
+import { recordedSince } from "../../../engine/past.ts";
+import { PLATFORM_LABEL, SOURCE_LABEL, STORE_LABEL, closedIn, countriesText, joinWords, onStore, placeText, price } from "../../../format.ts";
 import { Artwork } from "../../../site/Artwork.tsx";
 import { AskBar } from "../../../site/AskBar.tsx";
 import { Footer, Page, TopBar } from "../../../site/Chrome.tsx";
-import { ClaimBlock } from "../../../site/Claim.tsx";
+import { ClaimBlock } from "../../../site/ClaimBlock.tsx";
 import { ClockProvider } from "../../../site/Clock.tsx";
 import { isoDay, isoDayText, releasedText } from "../../../site/days.ts";
 import { Label } from "../../../site/Label.tsx";
+import { type Time, otherPlace, timesFree } from "../../../site/before.ts";
 import { toItem } from "../../../site/item.ts";
 import { isSlug } from "../../../site/slug.ts";
 import { Stamp, YoursNote } from "../../../site/Yours.tsx";
@@ -29,12 +31,7 @@ const load = cache(async (slug: string) => {
 
 type Props = { params: Promise<{ slug: string }> };
 
-/** A time it was free. Days from other people's records have no page of ours. */
-type Time = { from: string; to: string | null; slug: string | null };
-
-function and(words: string[]): string {
-  return words.length <= 1 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
-}
+const NAMED_COUNTRIES = 12;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const page = await load((await params).slug);
@@ -58,6 +55,7 @@ export default async function GiveawayPage({ params }: Props) {
   const renderedAt = Date.now();
   const item = toItem(g, true);
   const ended = g.endedAt !== null || (g.endsAt !== null && g.endsAt.getTime() <= renderedAt);
+  const others = g.store === "epic" && !ended ? (await getEpicOrder(await database())).filter((o) => o.id !== g.id).map((o) => toItem(o)) : [];
   const facts: [string, string][] = [
     ["Store", placeText(g)],
     ["Runs on", g.platforms.length ? g.platforms.map((p) => PLATFORM_LABEL[p]).join(", ") : g.device === "mobile" ? "Phones" : "PC"],
@@ -71,16 +69,17 @@ export default async function GiveawayPage({ params }: Props) {
   if (g.ratingPercent !== null && g.ratingCount) {
     facts.push(["Rating", `${g.ratingPercent}% positive from ${g.ratingCount.toLocaleString("en-US")} Steam reviews`]);
   }
-  facts.push(["Confirmed by", and(g.sources.map((s) => SOURCE_LABEL[s]))]);
+  const closed = closedIn(g.offers);
+  if (closed.length) facts.push(["Not available in", countriesText(closed, NAMED_COUNTRIES)]);
+  facts.push(["Confirmed by", joinWords(g.sources.map((s) => SOURCE_LABEL[s]))]);
 
   const ours: Time[] = history.map((h) => {
     const end = h.endedAt ?? h.endsAt;
-    return { from: isoDay(h.startsAt ?? h.firstSeenAt), to: end ? isoDay(end) : null, slug: h.slug };
+    return { from: isoDay(h.startsAt ?? h.firstSeenAt), to: end ? isoDay(end) : null, slug: h.slug, place: otherPlace(g, h) };
   });
-  const theirs: Time[] = (g.earlier ?? []).map((span) => ({ from: span.from.slice(0, 10), to: span.to?.slice(0, 10) || null, slug: null }));
-  const before = [...ours, ...theirs]
-    .filter((time, i, all) => all.findIndex((t) => t.from === time.from && t.to === time.to) === i)
-    .sort((a, b) => b.from.localeCompare(a.from));
+  const theirs: Time[] = (g.earlier ?? []).map(({ from, to, ...there }) => ({ from, to, slug: null, place: otherPlace(g, there) }));
+  const before = timesFree(ours, theirs);
+  const since = g.earlier ? recordedSince(g) : null;
 
   return (
     <ClockProvider renderedAt={renderedAt}>
@@ -112,7 +111,7 @@ export default async function GiveawayPage({ params }: Props) {
           <div className="mx-2 md:mx-0">
             <Label item={item} size="xl" heading="h1" link={false} />
             <YoursNote item={item} className="mt-3" />
-            <ClaimBlock item={item} size="hero" className="mt-3" />
+            <ClaimBlock item={item} size="hero" others={others} className="mt-3" />
           </div>
           <div className="grid gap-8 md:col-start-1">
             {g.blurb ? <p className="max-w-prose text-[17px] leading-relaxed">{g.blurb}</p> : null}
@@ -125,34 +124,41 @@ export default async function GiveawayPage({ params }: Props) {
               ))}
             </dl>
           </div>
-          <section aria-labelledby="before" className="md:col-start-2 md:row-start-2">
-            <h2 id="before" className="text-lg font-bold">
-              Earlier times it was free
-            </h2>
-            {before.length ? (
-              <>
-                <ul className="mt-2 border-t border-line text-[15px]">
-                  {before.map((time) => (
-                    <li key={`${time.from} ${time.to}`} className="flex justify-between gap-4 border-b border-line py-2.5">
-                      {time.slug ? (
-                        <Link href={`/g/${time.slug}`} className="underline decoration-line underline-offset-4 hover:decoration-ink">
-                          {isoDayText(time.from)}
-                        </Link>
-                      ) : (
-                        <span>{isoDayText(time.from)}</span>
-                      )}
-                      <span className="text-muted">{time.to ? `until ${isoDayText(time.to)}` : ""}</span>
-                    </li>
-                  ))}
-                </ul>
-                {g.store === "epic" ? (
-                  <p className="mt-2 text-[15px] text-muted">If you claimed it then, it is still in your Epic library.</p>
-                ) : null}
-              </>
-            ) : (
-              <p className="mt-2 text-[15px] text-muted">This is the first time we have seen it free here.</p>
-            )}
-          </section>
+          {before.length || since ? (
+            <section aria-labelledby="before" className="md:col-start-2 md:row-start-2">
+              <h2 id="before" className="text-lg font-bold">
+                Earlier times it was free
+              </h2>
+              {before.length ? (
+                <>
+                  <ul className="mt-2 border-t border-line text-[15px]">
+                    {before.map((time) => (
+                      <li key={`${time.place} ${time.from}`} className="flex justify-between gap-4 border-b border-line py-2.5">
+                        <span>
+                          {time.slug ? (
+                            <Link href={`/g/${time.slug}`} className="underline decoration-line underline-offset-4 hover:decoration-ink">
+                              {isoDayText(time.from)}
+                            </Link>
+                          ) : (
+                            isoDayText(time.from)
+                          )}
+                          {time.place ? <span className="block text-sm text-muted">{time.place}</span> : null}
+                        </span>
+                        <span className="text-muted">{time.to ? `until ${isoDayText(time.to)}` : ""}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {g.store === "epic" && before.some((time) => time.place === null) ? (
+                    <p className="mt-2 text-[15px] text-muted">If you claimed it on Epic then, it is still in your Epic library.</p>
+                  ) : null}
+                </>
+              ) : (
+                <p className="mt-2 text-[15px] text-muted">
+                  None on record. Our record of {STORE_LABEL[g.store]} {g.device === "mobile" ? "phone giveaways" : "giveaways"} starts in {since}.
+                </p>
+              )}
+            </section>
+          ) : null}
         </article>
       </Page>
       <Footer />

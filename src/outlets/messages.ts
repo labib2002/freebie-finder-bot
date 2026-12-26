@@ -1,7 +1,22 @@
 import { config } from "../config.ts";
 import type { Giveaway, OutgoingMessage } from "../db/schema.ts";
 import type { Platform, Store, Upcoming } from "../engine/types.ts";
-import { GAMERPOWER, STORE_LABEL, claimLinks, duration, foundByGamerPower, linkPending, needsYear, onStore, orderTogether, phoneLinks, price } from "../format.ts";
+import {
+  GAMERPOWER,
+  STORE_LABEL,
+  claimLinks,
+  closedIn,
+  countriesText,
+  duration,
+  foundByGamerPower,
+  joinWords,
+  linkPending,
+  needsYear,
+  onStore,
+  orderedEdition,
+  phoneLinks,
+  price,
+} from "../format.ts";
 import { artwork } from "../images.ts";
 
 export const TELEGRAM_LIMIT = 4096;
@@ -83,10 +98,6 @@ const storeName = (store: Store) => (store === "other" ? null : STORE_LABEL[stor
 
 const MOBILE_NAME: Partial<Record<Platform, string>> = { android: "Android", ios: "iPhone" };
 
-function joinWords(words: string[]): string {
-  return words.length < 3 ? words.join(" and ") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
-}
-
 function offerLine(g: Giveaway): string {
   const cost = g.priceCents ? ` Normally ${price(g.priceCents)}.` : "";
   if (g.store === "prime") {
@@ -125,6 +136,8 @@ function plainBody(g: Giveaway, now: Date): string {
   return parts.join(" ");
 }
 
+const NAMED_COUNTRIES = 8;
+
 export function announcement(g: Giveaway, now: Date): OutgoingMessage {
   const about = aboutLine(g);
   const lines = [`<b>${escapeHtml(g.title)}</b>`, ...(about ? [about] : []), offerLine(g)];
@@ -136,6 +149,8 @@ export function announcement(g: Giveaway, now: Date): OutgoingMessage {
     const l = local(g.freeBeforeAt);
     lines.push(`It was also free in ${MONTHS[l.month - 1]} ${l.year}, so you may already have it.`);
   }
+  const closed = closedIn(g.offers);
+  if (closed.length) lines.push(`Not available in ${escapeHtml(countriesText(closed, NAMED_COUNTRIES))}.`);
   if (foundByGamerPower(g)) lines.push(`Found through ${gamerpower}.`);
   const [fastest, ...more] = claimLinks(g, config.appUrl);
   // A browser notification leads to one place only, and we cannot know which phone the reader has.
@@ -193,14 +208,31 @@ function upcomingLine(u: Upcoming, now: Date): string {
   return `${what}${name ? ` on ${name}` : ""}, ${when(u.startsAt, now, true)}`;
 }
 
-const EPIC_SECTION = `${config.appUrl}/#epic`;
-
-function orderLine(order: { count: number } | null): string[] {
-  if (!order) return [];
-  return [
-    `One order claims all ${order.count} new games. Epic refuses it if you already have one of them. In that case, ${link(EPIC_SECTION, "leave that one out")}.`,
-  ];
+interface Order {
+  games: Giveaway[];
+  url: string;
 }
+
+/**
+ * One order for several Epic games. The link goes through our site: at the moment of the tap it leaves out
+ * what is over by then, and what Epic does not sell in the reader's country.
+ */
+function orderOf(games: Giveaway[]): Order | null {
+  const fit = games.filter((g) => orderedEdition(g.offers));
+  return fit.length > 1 ? { games: fit, url: `${config.appUrl}/epic?g=${fit.map((g) => g.id).join(".")}` } : null;
+}
+
+const countryLine = ({ games }: Order) =>
+  games.some((g) => orderedEdition(g.offers)?.notIn?.length) ? ["What Epic does not offer in your country stays out by itself."] : [];
+
+const CHOOSE = `${config.appUrl}/?store=epic#epic`;
+
+const orderText = (order: Order) =>
+  [
+    `One order claims all ${order.games.length} new games.`,
+    ...countryLine(order),
+    `Epic refuses the order if you already have one of them. In that case, ${link(CHOOSE, "leave that one out")}.`,
+  ].join(" ");
 
 export interface RoundupInput {
   fresh: Giveaway[];
@@ -214,7 +246,7 @@ export interface RoundupInput {
 const GROUP_LINES = 15;
 
 export function roundup({ fresh, closing, epic, upcoming, liveCount }: RoundupInput, now: Date): OutgoingMessage | null {
-  const order = orderTogether(epic);
+  const order = orderOf(epic);
   if (!fresh.length && !closing.length && !order) return null;
   const groups = [
     { title: "Last chance", lines: closing.map((g) => listLine(g, [endsDetail(g, now)])) },
@@ -222,7 +254,7 @@ export function roundup({ fresh, closing, epic, upcoming, liveCount }: RoundupIn
       title: "Also free",
       lines: fresh.map((g) => listLine(g, [priceDetail(g), untilDetail(g, now)])),
     },
-    { title: "Epic Games", lines: orderLine(order) },
+    { title: "Epic Games", lines: order ? [orderText(order)] : [] },
     { title: "Coming up", lines: upcoming.map((u) => upcomingLine(u, now)) },
   ].filter((group) => group.lines.length);
 
@@ -252,7 +284,7 @@ export function roundup({ fresh, closing, epic, upcoming, liveCount }: RoundupIn
   return {
     html,
     photo: null,
-    button: order ? { text: `Claim all ${order.count} on Epic Games`, url: order.url } : null,
+    button: order ? { text: `Claim all ${order.games.length} on Epic Games`, url: order.url } : null,
     silent: true,
     plain: {
       title: `Evening roundup, ${day}`,
@@ -295,12 +327,15 @@ export function epicNow(games: Giveaway[], now: Date, owned = 0): { html: string
     const html = owned ? "You already have everything that is free on Epic Games right now." : "Nothing is free on Epic Games right now.";
     return { html, button: null };
   }
-  const order = orderTogether(games);
+  const order = orderOf(games);
   const lines = games.map((g) => plainLine(g, linkPending(g) ? "on your phone" : null, [priceDetail(g), endsDetail(g, now)]));
-  const tail = [...(order ? ["Epic refuses the whole order if you already have one of them."] : []), ...someFound(games)];
+  const tail = [
+    ...(order ? [["Epic refuses the whole order if you already have one of them.", ...countryLine(order)].join(" ")] : []),
+    ...someFound(games),
+  ];
   return {
     html: fit(["<b>Free on Epic Games</b>"], lines, tail.length ? ["", ...tail] : []),
-    button: order ? { text: `Claim all ${order.count} at once`, url: order.url } : null,
+    button: order ? { text: `Claim all ${order.games.length} at once`, url: order.url } : null,
   };
 }
 

@@ -115,7 +115,7 @@ export default async function Home() {
                         The big and good games as they appear, and one roundup at 8 in the evening, Cairo time.
                       </p>
                     </div>
-                    <a href={channel} rel="noopener" className="mt-auto inline-flex min-h-11 items-center justify-center self-start rounded-sm bg-ink px-4 font-semibold text-page hover:bg-ink/85">
+                    <a href={channel} target="_blank" rel="noopener" className="mt-auto inline-flex min-h-11 items-center justify-center self-start rounded-sm bg-ink px-4 font-semibold text-page hover:bg-ink/85">
                       Join the channel
                     </a>
                   </li>
@@ -126,7 +126,7 @@ export default async function Home() {
                       <h3 className="text-lg font-bold">Your own Telegram bot</h3>
                       <p className="mt-1 text-[15px] text-muted">Choose your stores and how much you want to hear.</p>
                     </div>
-                    <a href={bot} rel="noopener" className="mt-auto inline-flex min-h-11 items-center justify-center self-start rounded-sm bg-ink px-4 font-semibold text-page hover:bg-ink/85">
+                    <a href={bot} target="_blank" rel="noopener" className="mt-auto inline-flex min-h-11 items-center justify-center self-start rounded-sm bg-ink px-4 font-semibold text-page hover:bg-ink/85">
                       Open the bot
                     </a>
                   </li>

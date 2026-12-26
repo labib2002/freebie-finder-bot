@@ -266,7 +266,7 @@ describe("games somebody has", () => {
     ]);
     await handle(text("/epic"));
     expect(rows(tg.last("sendMessage"))).toEqual([
-      [{ text: "Claim all 3 at once", url: "https://store.epicgames.com/purchase?offers=1-nsone-one&offers=1-nstwo-two&offers=1-nsthree-three" }],
+      [{ text: "Claim all 3 at once", url: `${config.appUrl}/epic?g=1.4.5` }],
       [{ text: "I already have some of these", callback_data: "mine" }],
     ]);
     await handle(press("mine"));
@@ -274,7 +274,7 @@ describe("games somebody has", () => {
     await handle(press("tick:4"));
     await handle(press("epic"));
     expect(rows(tg.last("sendMessage"))[0]).toEqual([
-      { text: "Claim all 2 at once", url: "https://store.epicgames.com/purchase?offers=1-nsone-one&offers=1-nsthree-three" },
+      { text: "Claim all 2 at once", url: `${config.appUrl}/epic?g=1.5` },
     ]);
   });
 });

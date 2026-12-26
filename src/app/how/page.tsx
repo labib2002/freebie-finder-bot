@@ -146,15 +146,28 @@ export default function HowPage() {
             </p>
             <p>The normal price comes from the shop, and from GamerPower or Steam when the shop does not say.</p>
             <p>A game that Steam does not know has no rating here.</p>
+            <p>
+              Earlier giveaways come from public records: Epic since 2018, Steam, GOG and Amazon Prime since 2022, phone games on Epic
+              since 2025. For other shops we only know what we saw ourselves since December 2026.
+            </p>
           </Section>
 
           <Section id="epic">
-            <p>Our button opens Epic&apos;s own checkout with the game already in it. Several games fit in one order.</p>
+            <p>
+              Our button opens Epic&apos;s own checkout with the game already in it. A switch below it adds the other free Epic games to
+              the same order.
+            </p>
             <p>
               You sign in at Epic, never here. Epic shows the total before you confirm, and it should say{" "}
               <span className="condensed inline-block rounded-sm bg-label px-1.5 pt-0.5 text-[1.2em] leading-tight text-label-ink">0</span>.
             </p>
             <p>Epic refuses an order with a game you already own, so tick what you have first.</p>
+            {config.egdataKey ? (
+              <p>
+                Epic does not sell every game in every country. We go by the country your connection comes from, and you can change it
+                next to the button. It stays in your browser.
+              </p>
+            ) : null}
             <p>
               {config.egdataKey
                 ? "Phone games work the same way, also from a computer."

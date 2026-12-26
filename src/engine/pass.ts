@@ -10,7 +10,7 @@ import { recordHealth, reportFailures, reportRefusals, reportUnusable } from "./
 import { storeLink } from "./identity.ts";
 import { closeFinished, record } from "./ledger.ts";
 import { mergeFindings } from "./merge.ts";
-import { type AskOrder, findOrders } from "./orders.ts";
+import { type AskCountries, type AskOrder, findCountries, findOrders } from "./orders.ts";
 import { flush } from "./outbox.ts";
 import { type AskPast, rememberPast } from "./past.ts";
 import { type AskPhones, findPhonePages } from "./phones.ts";
@@ -40,8 +40,9 @@ export interface PassDeps {
   askItch: AskShop;
   askPast: AskPast;
   askPhones: AskPhones;
-  /** Only with a key for egdata. */
+  /** Only with a key for egdata, like the next one. */
   askOrder?: AskOrder;
+  askCountries?: AskCountries;
   /** Registers the bot with Telegram when needed. */
   setup?: () => Promise<BotIdentity | null>;
   sleep?: (ms: number) => Promise<unknown>;
@@ -101,6 +102,9 @@ export async function runPass(trigger: string, deps: PassDeps): Promise<PassResu
       if (deps.askOrder && !late()) linked.push(...(await findOrders(db, deps.askOrder, ctx)));
     } catch (error) {
       report.notes.push(`order numbers: ${message(error)}`);
+    }
+    if (deps.askCountries && !late()) {
+      await findCountries(db, deps.askCountries, ctx).catch((error) => report.notes.push(`countries: ${message(error)}`));
     }
 
     report.opened = opened.map((g) => g.title);

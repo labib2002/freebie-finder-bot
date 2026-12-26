@@ -125,19 +125,4 @@
       transform: rotate(-5deg) scale(1.3);
     }
   }
-
-  .receipt {
-    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.18)) drop-shadow(0 3px 8px rgb(0 0 0 / 0.08));
-  }
-
-  .receipt-edge {
-    height: 8px;
-    background:
-      linear-gradient(135deg, var(--surface) 50%, transparent 50%) 0 0 / 12px 8px repeat-x,
-      linear-gradient(225deg, var(--surface) 50%, transparent 50%) 0 0 / 12px 8px repeat-x;
-  }
-
-  .receipt-edge-top {
-    transform: scaleY(-1);
-  }
 }

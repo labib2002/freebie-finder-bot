@@ -61,6 +61,10 @@ export function onePerEdition<T extends EpicOffer | EpicPage>(all: T[]): T[] | n
   return found.length ? found : null;
 }
 
+/** A source names the order number at every check. The countries were looked up once, so they are taken over. */
+export const sameOffers = (fresh: EpicOffer[], known: EpicOffer[]): EpicOffer[] | null =>
+  onePerEdition([...fresh, ...known])?.map((offer) => ({ ...known.find((o) => o.id === offer.id), ...offer })) ?? null;
+
 export function mergeFindings(findings: Finding[]): Merged[] {
   return groupFindings(findings).map((group) => {
     const ranked = [...group].sort((a, b) => TRUST[a.source] - TRUST[b.source]);

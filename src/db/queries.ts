@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import type { Upcoming } from "../engine/types.ts";
 import type { BotIdentity } from "../outlets/types.ts";
 import type { Db } from "./client.ts";
@@ -45,6 +45,7 @@ export interface HomeData {
 }
 
 const tierRank = sql`case ${giveaways.tier} when 'big' then 0 when 'good' then 1 else 2 end`;
+const bestFirst = [tierRank, sql`${giveaways.priceCents} desc nulls last`, desc(giveaways.firstSeenAt)];
 
 export async function getHome(db: Db, now = new Date()): Promise<HomeData> {
   const threeDaysAgo = new Date(now.getTime() - 3 * 86_400_000);
@@ -52,7 +53,7 @@ export async function getHome(db: Db, now = new Date()): Promise<HomeData> {
     .select()
     .from(giveaways)
     .where(claimable(now))
-    .orderBy(tierRank, sql`${giveaways.priceCents} desc nulls last`, desc(giveaways.firstSeenAt));
+    .orderBy(...bestFirst);
   const justEnded = await db
     .select()
     .from(giveaways)
@@ -89,9 +90,17 @@ export async function lastStartAt(db: Db): Promise<Date | null> {
   return row?.at ?? null;
 }
 
+/** The Epic games that fit into one order, best first. */
+export const getEpicOrder = (db: Db, now = new Date()): Promise<Giveaway[]> =>
+  db
+    .select()
+    .from(giveaways)
+    .where(and(claimable(now), eq(giveaways.store, "epic"), isNotNull(giveaways.offers)))
+    .orderBy(...bestFirst);
+
 export interface GiveawayPage {
   giveaway: Giveaway;
-  /** Earlier giveaways of the same game at the same store, newest first. */
+  /** Earlier giveaways of the same game in any shop, newest first. */
   history: Giveaway[];
 }
 
@@ -103,10 +112,9 @@ export async function getGiveaway(db: Db, slug: string): Promise<GiveawayPage | 
     .from(giveaways)
     .where(
       and(
-        eq(giveaways.store, giveaway.store),
-        eq(giveaways.device, giveaway.device),
         eq(giveaways.titleKey, giveaway.titleKey),
         ne(giveaways.id, giveaway.id),
+        lte(giveaways.endedAt, giveaway.startsAt ?? giveaway.firstSeenAt),
       ),
     )
     .orderBy(desc(giveaways.firstSeenAt))

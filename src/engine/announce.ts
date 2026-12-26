@@ -118,8 +118,10 @@ const waysToClaim = (g: Giveaway) =>
 
 /** Keeps public messages true: a new deadline is filled in, an ended giveaway is struck through. Direct links reach personal ones too. */
 export async function correctMessages(db: Db, { moved, linked, closed }: Changes, now: Date): Promise<number> {
-  const all = new Map([...moved, ...linked, ...closed].map((g) => [g.id, g]));
-  if (!all.size) return 0;
+  const ids = [...moved, ...linked, ...closed].map((g) => g.id);
+  if (!ids.length) return 0;
+  // Read again, because more may have become known about them since.
+  const all = new Map((await db.select().from(giveaways).where(inArray(giveaways.id, ids))).map((g) => [g.id, g]));
   const over = new Set(closed.map((g) => g.id));
   const newLinks = new Set(linked.map((g) => g.id));
   const sent = await editable(db, [...all.keys()], [...newLinks]);

@@ -2,9 +2,9 @@ import { afterAll, beforeAll, beforeEach } from "vitest";
 import { writeState } from "../src/db/queries.ts";
 import { type PassDeps, runPass } from "../src/engine/pass.ts";
 import type { Facts } from "../src/engine/rate.ts";
-import type { Past } from "../src/engine/sources/epic-past.ts";
 import type { PhonePage } from "../src/engine/sources/epic-phones.ts";
 import type { ShopRecord } from "../src/engine/sources/itch.ts";
+import type { Past } from "../src/engine/sources/shop-past.ts";
 import { type Db, at, finding, mailbox, shop, testDb } from "./helpers.ts";
 
 /** One database for a test file, emptied before every test. */
@@ -47,7 +47,7 @@ export function world(db: Db, start: string) {
       return known ?? null;
     },
     resolveLink: async () => null,
-    askPast: async () => past,
+    askPast: async (_ctx, id) => (id === "epic" ? past : new Map()),
     askPhones: async () => phones,
     askItch: async (_ctx, url) => {
       const answer = itch.get(url);

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { config } from "../../config.ts";
 import { SOURCE_LABEL } from "../../format.ts";
 import { alike, titleKey } from "../identity.ts";
-import type { AskOrder, OrderQuestion } from "../orders.ts";
+import type { AskCountries, AskOrder, OrderQuestion } from "../orders.ts";
 import type { EpicOffer, FetchContext, Finding, Platform, Source } from "../types.ts";
 import { together, withoutPhone } from "./editions.ts";
 import { epicOffer, isStandIn } from "./epic.ts";
@@ -47,6 +47,10 @@ export const egdataAnswer = z.object({ data: z.array(z.unknown()) });
 export type EgdataAnswer = z.infer<typeof egdataAnswer>;
 export const egdataOffer = z.object({ data: offer });
 const egdataPage = z.object({ data: z.object({ id: z.string() }) });
+export const egdataRegions = z.object({
+  data: z.record(z.string(), z.object({ countries: z.array(z.string()) })).refine((regions) => Object.keys(regions).length > 0, "no regions"),
+});
+export const egdataPrices = z.object({ data: z.record(z.string(), z.unknown()) });
 
 const canBeOrdered = (o: Offer) => !isStandIn(o) && !o.isCodeRedemptionOnly && !o.prePurchase;
 
@@ -156,6 +160,31 @@ export const askOrder: AskOrder = async (ctx, question) => {
     throw error;
   }
 };
+
+/** Epic sets one price for each region. A region without one does not have the game. */
+export function countriesWithout(regions: z.infer<typeof egdataRegions>["data"], prices: z.infer<typeof egdataPrices>["data"]): string[] | null {
+  const all = Object.entries(regions);
+  const without = all.filter(([region]) => !prices[region]);
+  // With most of the world missing, the prices are still being read.
+  if (without.length > all.length / 2) return null;
+  return without.flatMap(([, { countries }]) => countries).sort();
+}
+
+/** Reads the regions once, and the prices of each game. */
+export function countryReader(): AskCountries {
+  let regions: Promise<z.infer<typeof egdataRegions>> | null = null;
+  return async (ctx, offerId) => {
+    regions ??= getJson(ctx, `${API}/regions`, egdataRegions, access());
+    const { data } = await regions;
+    try {
+      const prices = await getJson(ctx, `${API}/offers/${encodeURIComponent(offerId)}/regional-price`, egdataPrices, access());
+      return countriesWithout(data, prices.data);
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 404) return null;
+      throw error;
+    }
+  };
+}
 
 export const egdata: Source = {
   id: "egdata",
